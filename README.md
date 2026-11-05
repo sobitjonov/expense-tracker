@@ -28,4 +28,24 @@ Expo resolves the version matching the installed SDK.
 ## Requirements
 
 - Node.js LTS
+- A free Expo account. Expo Go requires both the phone app and the CLI to be
+  signed in to the same account: `npx expo login` on this machine, and the
+  same account inside Expo Go on the iPhone.
 - The Expo Go app on an iPhone, on the same Wi-Fi network as this machine
+
+## Windows notes
+
+PowerShell blocks `.ps1` scripts unless an execution policy allows them, so a
+bare `npx` or `npm` can fail with `running scripts is disabled on this system`.
+Either allow local scripts once per user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+or call the `.cmd` shims, which are not PowerShell scripts and always work:
+
+```powershell
+npx.cmd expo start
+npm.cmd test
+```
