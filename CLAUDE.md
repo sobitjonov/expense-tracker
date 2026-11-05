@@ -21,8 +21,9 @@ The development host is **Windows**. There is no macOS and no Xcode.
 ```bash
 npm start           # Expo dev server + QR code for the iPhone
 npm run typecheck   # tsc --noEmit
-npm run lint        # ESLint
+npm run lint        # eslint . (NOT `expo lint` — its SDK 58 version check is broken)
 npm test            # Jest
+npm run doctor      # expo-doctor: dependency and config health
 ```
 
 ## Before you tell me something is done
@@ -47,6 +48,9 @@ words instead of pasting it.
 - **Dates spent are ISO date strings** (`'2026-11-05'`), no time, no timezone.
 - Functional components, hooks, named exports.
 - Co-locate tests as `*.test.ts` beside the file under test.
+- **`render` from `@testing-library/react-native` is async.** Always
+  `await render(...)`. v14 made it return a Promise; synchronous examples from
+  older docs or from memory are wrong and fail confusingly.
 
 ## Working style
 

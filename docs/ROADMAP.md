@@ -20,12 +20,14 @@ Work one milestone at a time. Finish, verify, commit, then start the next.
 
 **Goal:** a blank Expo app running on your actual iPhone.
 
-- [ ] Install Node.js LTS on Windows
-- [ ] Create the Expo app with TypeScript and Expo Router
+- [x] Install Node.js LTS on Windows (v26.13.0, npm 11.20.0)
+- [x] Create the Expo app with TypeScript and Expo Router (SDK 58)
+- [x] Strip template demo content and prune unused dependencies
+- [x] Wire up `typecheck`, `lint`, `test`, `doctor` scripts and verify all four pass
 - [ ] Install Expo Go on the iPhone
 - [ ] Run the dev server, scan the QR code, see the app on the phone
 - [ ] Change a line of text, watch it hot-reload on the phone
-- [ ] `git init`, first commit
+- [x] `git init`, first commit
 
 **Verify:** your own words render on your iPhone, and editing them updates live.
 

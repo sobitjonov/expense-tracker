@@ -16,7 +16,7 @@
 ## Layering rule — the one rule that matters
 
 ```
-  app/           Screens and navigation. Expo Router owns this folder.
+  src/app/       Screens and navigation. Expo Router owns this folder.
     |
   src/features/  Feature UI + hooks. Knows about the domain, not about SQL.
     |
@@ -104,3 +104,8 @@ reversed.
 | 2026-11-05 | Money as integer cents | Float dollars, decimal library | Exactness, zero dependencies. |
 | 2026-11-05 | Repository interface in v1 | Direct SQL from components | Makes v2 sync additive rather than a rewrite. |
 | 2026-11-05 | No styling framework in v1 | NativeWind, Tamagui | Reduce layers where AI-generated errors can hide. |
+| 2026-11-05 | Expo SDK 58, routes in `src/app/` | `app/` at repo root | The SDK 58 template places routes under `src/app/`; followed the template rather than fighting it. |
+| 2026-11-05 | Dropped web support entirely | Keep `react-native-web`, stub CSS in Jest | `expo-sqlite` is not viable in a browser and the PRD is iOS-only. Removed `react-dom`, `react-native-web`, `global.css`. |
+| 2026-11-05 | Pruned 7 unused template deps | Leave them installed | `@expo/ui`, `expo-device`, `expo-glass-effect`, `expo-image`, `expo-symbols`, `expo-web-browser`, `expo-font` were only used by demo screens. `expo-doctor` confirms 20/20 after removal. |
+| 2026-11-05 | Kept template `ThemedText`/`ThemedView`/`theme.ts` | Write our own | Small, self-contained, and gives dark mode for free in M6. |
+| 2026-11-05 | `lint` script calls `eslint .`, not `expo lint` | `expo lint` | The SDK 58 CLI has a broken ESLint version check that rejects ESLint 9. Its own error message recommends calling `eslint` directly. |
