@@ -1,0 +1,106 @@
+# Architecture
+
+## Stack
+
+| Layer | Choice | Why this one |
+|---|---|---|
+| Runtime | Expo (managed workflow) | Only practical path from a Windows host to a real iPhone. Handles native modules without Xcode. |
+| Language | TypeScript, `strict: true` | Types are the cheapest verification loop available. See "Why strict typing matters more with AI" below. |
+| Routing | Expo Router | File-based routing, now the Expo default. Screens are files; structure is visible in the file tree. |
+| Database | `expo-sqlite` | Real SQL on device. Survives restarts and upgrades. Handles thousands of rows trivially. |
+| Query layer | Drizzle ORM | Type-safe queries and real migration files. Schema changes become reviewable diffs instead of hand-written ALTER statements. |
+| UI state | Zustand | Small, no boilerplate, no providers. Enough for v1's needs. |
+| Styling | `StyleSheet` + a theme module | Deliberately boring — see "Fewer layers" below. |
+| Tests | Jest + React Native Testing Library | Logic and component tests. The automated half of the verification loop. |
+
+## Layering rule — the one rule that matters
+
+```
+  app/           Screens and navigation. Expo Router owns this folder.
+    |
+  src/features/  Feature UI + hooks. Knows about the domain, not about SQL.
+    |
+  src/data/      Repository interfaces + SQLite implementation. Owns ALL SQL.
+    |
+  src/db/        Drizzle schema and migrations.
+```
+
+**Dependencies point downward only.** A screen may never import from `src/db`
+or write SQL. It talks to a repository interface.
+
+This is not architecture astronomy — it buys three concrete things:
+
+1. The cloud-sync version of v2 is a new class implementing the same interface.
+   Zero UI changes.
+2. Business logic becomes testable without rendering anything or booting a
+   simulator.
+3. When something is wrong, the layer tells you where to look.
+
+## Data model (v1)
+
+```
+categories                      expenses
+----------                      --------
+id           text pk            id           text pk
+name         text               amount_minor integer   <- see below
+color        text                 category_id  text fk -> categories.id
+icon         text                spent_on     text      (ISO date, 'YYYY-MM-DD')
+is_archived  integer            note         text null
+sort_order   integer            created_at   integer   (epoch ms)
+                                updated_at   integer   (epoch ms)
+```
+
+### Money is stored as integer minor units
+
+`amount_minor` holds **cents**, not dollars. `12.34` is stored as `1234`.
+
+Floating-point arithmetic cannot represent most decimal fractions exactly, so
+`0.1 + 0.2 === 0.30000000000000004`. Summing a few hundred float expenses
+produces totals that are visibly wrong by a cent or two — the kind of bug that
+destroys trust in a finance app and is miserable to retrofit. Integers are
+exact. Convert at the display boundary only.
+
+### Dates are stored as ISO date strings
+
+`spent_on` is `'2026-11-05'`, with no time and no timezone. An expense happened
+on a *calendar day* from the user's point of view. Storing a UTC timestamp means
+an expense logged at 11pm can appear on the previous day after travel — a
+genuinely confusing bug. Timestamps (`created_at`) stay as epoch milliseconds
+because those are real instants.
+
+## Fewer layers, on purpose
+
+v1 skips NativeWind, TanStack Query, and a component library, even though all
+three are good tools.
+
+Every toolchain layer is somewhere my generated code can be *subtly* wrong in a
+way that still compiles and still renders. A misunderstood Tailwind-for-native
+class or a stale query cache produces a bug you have to debug through an
+abstraction you did not write. Early on, the ability to read the whole stack
+yourself is worth more than the velocity those tools add.
+
+Add them later, deliberately, one at a time, when you feel the specific pain
+each one solves.
+
+## Why strict typing matters more with AI assistance
+
+I can produce plausible code that references a field that does not exist,
+returns the wrong shape, or forgets a null case. You will not catch all of that
+by reading it — plausible code reads as correct.
+
+`tsc` catches it in two seconds, every time, without needing to be clever. This
+is why `strict: true` and `any` being banned are not style preferences here:
+they are the mechanism by which my mistakes become visible to you.
+
+## Decision log
+
+Append to this as decisions get made. Future sessions read this file; a decision
+that exists only in a chat transcript is a decision that will be silently
+reversed.
+
+| Date | Decision | Alternatives considered | Reasoning |
+|---|---|---|---|
+| 2026-11-05 | Expo over bare React Native | Bare RN, Flutter, native Swift | Windows host rules out local iOS builds; Expo Go runs on a real iPhone over Wi-Fi. |
+| 2026-11-05 | Money as integer cents | Float dollars, decimal library | Exactness, zero dependencies. |
+| 2026-11-05 | Repository interface in v1 | Direct SQL from components | Makes v2 sync additive rather than a rewrite. |
+| 2026-11-05 | No styling framework in v1 | NativeWind, Tamagui | Reduce layers where AI-generated errors can hide. |

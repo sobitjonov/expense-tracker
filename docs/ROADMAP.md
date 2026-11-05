@@ -1,0 +1,135 @@
+# Roadmap
+
+## The rule for every milestone
+
+**Each milestone ends with something you can see working on your iPhone, or a
+test you can watch pass.** No milestone is "build the data layer" with nothing
+to observe at the end.
+
+This matters specifically because you are working with an AI. If you let me
+build three milestones before you check anything, and milestone 1 had a wrong
+assumption in it, you now have three milestones of code built on that
+assumption and no idea where the rot starts. Short verifiable slices mean a
+mistake costs you one slice.
+
+Work one milestone at a time. Finish, verify, commit, then start the next.
+
+---
+
+## M0 — Toolchain and an app on the phone
+
+**Goal:** a blank Expo app running on your actual iPhone.
+
+- [ ] Install Node.js LTS on Windows
+- [ ] Create the Expo app with TypeScript and Expo Router
+- [ ] Install Expo Go on the iPhone
+- [ ] Run the dev server, scan the QR code, see the app on the phone
+- [ ] Change a line of text, watch it hot-reload on the phone
+- [ ] `git init`, first commit
+
+**Verify:** your own words render on your iPhone, and editing them updates live.
+
+**Why first:** this is the step most likely to fail for environment reasons
+(firewall, Wi-Fi, versions). Prove the loop works before any real code exists,
+while there is nothing else to blame.
+
+---
+
+## M1 — Data layer, no UI
+
+**Goal:** a tested database that the app does not use yet.
+
+- [ ] Drizzle schema for `categories` and `expenses`
+- [ ] Migration generated and applied on app start
+- [ ] `ExpenseRepository` and `CategoryRepository` interfaces
+- [ ] SQLite implementations of both
+- [ ] Default categories seeded on first launch
+- [ ] Money helpers: `toMinor`, `fromMinor`, `formatMoney`, fully unit-tested
+- [ ] Repository tests: create, read, update, delete, month-range query
+
+**Verify:** `npm test` passes, and the money tests prove `0.1 + 0.2` cannot
+break your totals.
+
+**Why before UI:** this is the layer where mistakes are expensive to fix later
+and cheap to test now. A wrong column type found at M1 is a one-line edit; found
+at M5 it is a migration plus a data fix plus every screen that read it.
+
+---
+
+## M2 — The vertical slice: add and see an expense
+
+**Goal:** the core loop of the entire app, end to end.
+
+- [ ] Expense list screen, grouped by day with per-day totals
+- [ ] Add-expense screen: numeric keypad, category picker, date, note
+- [ ] Saving navigates back and the new expense appears
+- [ ] Empty state for a fresh install
+
+**Verify:** add a real expense on your phone. Force-quit the app. Reopen it.
+The expense is still there.
+
+**Why this shape:** it touches every layer — UI, repository, database, and back.
+If the architecture has a flaw, this slice reveals it while there are only two
+screens to change.
+
+Also: **time the add flow with a stopwatch here.** The PRD says under 5 seconds.
+Find out now whether that is true, while the flow is still cheap to redesign.
+
+---
+
+## M3 — Fix mistakes
+
+- [ ] Tap an expense to edit it
+- [ ] Delete with undo (toast, not a confirmation dialog)
+- [ ] Validation: no empty amount, no zero, no future date beyond today
+
+**Verify:** edit and delete on the phone; undo restores the expense.
+
+---
+
+## M4 — Categories
+
+- [ ] Category management screen: list, add, rename, recolour, archive
+- [ ] Archived categories hidden from the picker but preserved on old expenses
+- [ ] Deleting is forbidden where expenses reference the category — archive instead
+
+**Verify:** archive a used category; old expenses still display it correctly.
+
+---
+
+## M5 — Know my month
+
+- [ ] Month summary: total and per-category breakdown, biggest first
+- [ ] Simple horizontal bar per category
+- [ ] Month switcher (previous / next, no navigating past empty future months)
+
+**Verify:** the per-category totals add up to exactly the month total. Check it
+by hand once with a calculator — this is where integer cents earns its keep.
+
+---
+
+## M6 — Make it feel like a real app
+
+- [ ] Dark mode
+- [ ] App icon and splash screen
+- [ ] Haptic feedback on save
+- [ ] Loading and error states everywhere
+- [ ] Dynamic Type honoured
+- [ ] One pass with VoiceOver on
+
+**Verify:** use it as your only expense tracker for a full week without
+touching the code. Keep a list of what annoys you — that list is v2's PRD.
+
+---
+
+## Parking lot
+
+Ideas that arrive mid-build go here instead of into the current milestone.
+Writing them down is what lets you say no without losing them.
+
+- Budgets per category
+- Recurring expenses
+- CSV export
+- Cloud sync (the repository interface exists for this)
+- Home screen widget
+- Receipt photos
