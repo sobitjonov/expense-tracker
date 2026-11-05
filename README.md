@@ -49,3 +49,15 @@ or call the `.cmd` shims, which are not PowerShell scripts and always work:
 npx.cmd expo start
 npm.cmd test
 ```
+
+### `expo login` cannot use the browser here
+
+`npx expo login` defaults to browser-based SSO, which is broken on Windows: the
+CLI hands the login URL to `cmd.exe /c start` unquoted, and `cmd` treats the
+URL's `&` characters as command separators. The command crashes, taking its
+local callback server with it, so opening the printed link by hand does not
+work either. Use the username/password flow instead:
+
+```powershell
+npx expo login --no-browser
+```
