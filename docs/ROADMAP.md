@@ -24,8 +24,9 @@ Work one milestone at a time. Finish, verify, commit, then start the next.
 - [x] Create the Expo app with TypeScript and Expo Router (SDK 58)
 - [x] Strip template demo content and prune unused dependencies
 - [x] Wire up `typecheck`, `lint`, `test`, `doctor` scripts and verify all four pass
-- [ ] Install Expo Go on the iPhone
-- [ ] Run the dev server, scan the QR code, see the app on the phone
+- [x] Install Expo Go on the iPhone
+- [x] Sign in to the same Expo account in both Expo Go and the Expo CLI
+- [x] Run the dev server, scan the QR code, see the app on the phone
 - [ ] Change a line of text, watch it hot-reload on the phone
 - [x] `git init`, first commit
 
