@@ -27,7 +27,7 @@ Work one milestone at a time. Finish, verify, commit, then start the next.
 - [x] Install Expo Go on the iPhone
 - [x] Sign in to the same Expo account in both Expo Go and the Expo CLI
 - [x] Run the dev server, scan the QR code, see the app on the phone
-- [ ] Change a line of text, watch it hot-reload on the phone
+- [x] Change a line of text, watch it hot-reload on the phone
 - [x] `git init`, first commit
 
 **Verify:** your own words render on your iPhone, and editing them updates live.
@@ -49,7 +49,8 @@ while there is nothing else to blame.
 - [x] Default categories seeded on first launch
 - [x] Money helpers: `toMinor`, `fromMinor`, `formatMoney`, fully unit-tested
 - [x] Repository tests: create, read, update, delete, month-range query
-- [ ] Confirm on device that the app still launches past the new provider
+- [x] Confirm on device that the app launches, migrates and seeds (8 categories
+      listed on screen in their own colours)
 
 **Verify:** `npm test` passes, and the money tests prove `0.1 + 0.2` cannot
 break your totals.
