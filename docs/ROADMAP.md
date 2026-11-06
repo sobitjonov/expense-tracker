@@ -42,13 +42,14 @@ while there is nothing else to blame.
 
 **Goal:** a tested database that the app does not use yet.
 
-- [ ] Drizzle schema for `categories` and `expenses`
-- [ ] Migration generated and applied on app start
-- [ ] `ExpenseRepository` and `CategoryRepository` interfaces
-- [ ] SQLite implementations of both
-- [ ] Default categories seeded on first launch
-- [ ] Money helpers: `toMinor`, `fromMinor`, `formatMoney`, fully unit-tested
-- [ ] Repository tests: create, read, update, delete, month-range query
+- [x] SQL schema for `categories` and `expenses`, with CHECK constraints
+- [x] Migration runner on `PRAGMA user_version`, applied on app start
+- [x] `ExpenseRepository` and `CategoryRepository` interfaces
+- [x] SQLite implementations of both
+- [x] Default categories seeded on first launch
+- [x] Money helpers: `toMinor`, `fromMinor`, `formatMoney`, fully unit-tested
+- [x] Repository tests: create, read, update, delete, month-range query
+- [ ] Confirm on device that the app still launches past the new provider
 
 **Verify:** `npm test` passes, and the money tests prove `0.1 + 0.2` cannot
 break your totals.

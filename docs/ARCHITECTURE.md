@@ -8,7 +8,8 @@
 | Language | TypeScript, `strict: true` | Types are the cheapest verification loop available. See "Why strict typing matters more with AI" below. |
 | Routing | Expo Router | File-based routing, now the Expo default. Screens are files; structure is visible in the file tree. |
 | Database | `expo-sqlite` | Real SQL on device. Survives restarts and upgrades. Handles thousands of rows trivially. |
-| Query layer | Drizzle ORM | Type-safe queries and real migration files. Schema changes become reviewable diffs instead of hand-written ALTER statements. |
+| Query layer | Hand-written SQL behind a `SqlExecutor` interface | Two tables and about ten queries did not justify Drizzle plus `drizzle-kit`, `babel-plugin-inline-import`, and three config files. See the decision log. |
+| Test driver | `node:sqlite` (built into Node) | `expo-sqlite` is a native module and cannot load under Jest. Node ships SQLite, so repository tests run real SQL with zero extra dependencies. |
 | UI state | Zustand | Small, no boilerplate, no providers. Enough for v1's needs. |
 | Styling | `StyleSheet` + a theme module | Deliberately boring — see "Fewer layers" below. |
 | Tests | Jest + React Native Testing Library | Logic and component tests. The automated half of the verification loop. |
@@ -20,9 +21,10 @@
     |
   src/features/  Feature UI + hooks. Knows about the domain, not about SQL.
     |
-  src/data/      Repository interfaces + SQLite implementation. Owns ALL SQL.
+  src/data/      Repository interfaces + SQLite implementations, the schema
+    |          and its migrations. Owns ALL SQL. Contains no React.
     |
-  src/db/        Drizzle schema and migrations.
+  src/lib/       Pure helpers with no dependencies: money, dates.
 ```
 
 **Dependencies point downward only.** A screen may never import from `src/db`
@@ -109,3 +111,8 @@ reversed.
 | 2026-11-05 | Pruned 7 unused template deps | Leave them installed | `@expo/ui`, `expo-device`, `expo-glass-effect`, `expo-image`, `expo-symbols`, `expo-web-browser`, `expo-font` were only used by demo screens. `expo-doctor` confirms 20/20 after removal. |
 | 2026-11-05 | Kept template `ThemedText`/`ThemedView`/`theme.ts` | Write our own | Small, self-contained, and gives dark mode for free in M6. |
 | 2026-11-05 | `lint` script calls `eslint .`, not `expo lint` | `expo lint` | The SDK 58 CLI has a broken ESLint version check that rejects ESLint 9. Its own error message recommends calling `eslint` directly. |
+| 2026-11-06 | Hand-written SQL instead of Drizzle ORM | Drizzle + drizzle-kit | **Reverses the 2026-11-05 Drizzle entry.** Written before the Expo integration cost was known: Drizzle needs `babel-plugin-inline-import`, `metro.config.js`, `babel.config.js` and `drizzle.config.ts`. For 2 tables the type safety is not worth four more failure points on a platform that has already produced three toolchain bugs. SQL stays confined to `src/data/`. |
+| 2026-11-06 | `node:sqlite` as the test driver | `better-sqlite3`, mocking the repositories | `expo-sqlite` cannot load under Jest. `better-sqlite3` needs node-gyp and has no Node 26 prebuilds on Windows. Node 26 ships SQLite 3.54, so tests run real SQL with no new dependency. Mocks would not have caught the foreign-key or CHECK behaviour. |
+| 2026-11-06 | CHECK constraints instead of STRICT tables | `STRICT` tables | STRICT needs SQLite 3.37+, and an unlaunchable app is a bad way to discover the bundled version. CHECK constraints are universally supported and assert more: `amount_minor > 0` and an integer, `spent_on` matching a date pattern. |
+| 2026-11-06 | Schema version in `PRAGMA user_version` | A metadata table | Costs nothing, cannot drift from the file it describes, and needs no bootstrapping migration of its own. |
+| 2026-11-06 | Timestamp+random ids, not UUIDs | `expo-crypto` randomUUID | No dependency, and nothing in v1 needs global uniqueness. The generator is injected into the repositories, so switching to UUIDv7 for cloud sync touches one file and keeps tests deterministic. |
