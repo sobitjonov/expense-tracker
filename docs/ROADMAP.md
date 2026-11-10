@@ -69,7 +69,7 @@ at M5 it is a migration plus a data fix plus every screen that read it.
 - [x] Add-expense screen: decimal keypad, category chips, date stepper, note
 - [x] Saving navigates back and the new expense appears
 - [x] Empty state for a fresh install
-- [ ] Add a real expense on device, force-quit, reopen, confirm it survived
+- [x] Add a real expense on device, force-quit, reopen, confirm it survived
 - [ ] Time the add flow with a stopwatch against the 5-second constraint
 
 **Verify:** add a real expense on your phone. Force-quit the app. Reopen it.
