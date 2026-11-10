@@ -17,17 +17,34 @@ export function useDatabase(): Database {
   return database;
 }
 
-export function DatabaseProvider({ children }: { readonly children: ReactNode }) {
-  const [database, setDatabase] = useState<Database | null>(null);
+export interface DatabaseProviderProps {
+  readonly children: ReactNode;
+  /**
+   * An already-open database. Tests pass one backed by `node:sqlite`, since
+   * `expo-sqlite` is a native module that cannot load under Jest.
+   */
+  readonly value?: Database;
+}
+
+export function DatabaseProvider({ children, value }: DatabaseProviderProps) {
+  const [opened, setOpened] = useState<Database | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
+  // Derived rather than copied into state: an injected database needs no
+  // effect at all, and assigning it in one would cause a cascading render.
+  const database = value ?? opened;
+
   useEffect(() => {
+    if (value !== undefined) {
+      return;
+    }
+
     let cancelled = false;
 
     openDatabase().then(
-      (opened) => {
+      (result) => {
         if (!cancelled) {
-          setDatabase(opened);
+          setOpened(result);
         }
       },
       (cause: unknown) => {
@@ -40,7 +57,7 @@ export function DatabaseProvider({ children }: { readonly children: ReactNode })
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [value]);
 
   if (error !== null) {
     // Surfaced rather than swallowed: a failed migration must not look like an

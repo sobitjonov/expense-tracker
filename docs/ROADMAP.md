@@ -65,10 +65,12 @@ at M5 it is a migration plus a data fix plus every screen that read it.
 
 **Goal:** the core loop of the entire app, end to end.
 
-- [ ] Expense list screen, grouped by day with per-day totals
-- [ ] Add-expense screen: numeric keypad, category picker, date, note
-- [ ] Saving navigates back and the new expense appears
-- [ ] Empty state for a fresh install
+- [x] Expense list screen, grouped by day with per-day totals
+- [x] Add-expense screen: decimal keypad, category chips, date stepper, note
+- [x] Saving navigates back and the new expense appears
+- [x] Empty state for a fresh install
+- [ ] Add a real expense on device, force-quit, reopen, confirm it survived
+- [ ] Time the add flow with a stopwatch against the 5-second constraint
 
 **Verify:** add a real expense on your phone. Force-quit the app. Reopen it.
 The expense is still there.
@@ -138,3 +140,8 @@ Writing them down is what lets you say no without losing them.
 - Cloud sync (the repository interface exists for this)
 - Home screen widget
 - Receipt photos
+- Remember the last category used and preselect it, to cut the add flow to
+  amount + Save. Deliberately not in v1: it needs somewhere to persist a
+  preference, and miscategorised expenses are worse than one extra tap.
+- A calendar picker for choosing a date far in the past.
+- Month switcher on the list (currently shows the current month only; M5).

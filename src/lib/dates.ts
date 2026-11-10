@@ -71,3 +71,81 @@ export function firstDayOfNextMonth(month: IsoMonth): IsoDate {
     ? `${year + 1}-01-01`
     : `${year}-${String(monthNumber + 1).padStart(2, '0')}-01`;
 }
+
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/**
+ * Shifts a calendar day, doing the arithmetic in UTC.
+ *
+ * Local-time arithmetic lands on the wrong day across a daylight-saving
+ * boundary, where a "day" is 23 or 25 hours long. These values carry no time,
+ * so UTC is the safe arena for the maths.
+ */
+export function shiftDays(date: IsoDate, delta: number): IsoDate {
+  const [year, month, day] = assertIsoDate(date).split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + delta));
+  return shifted.toISOString().slice(0, 10);
+}
+
+/**
+ * A day heading for the expense list: 'Today', 'Yesterday', or 'Thu 5 Nov'.
+ *
+ * Built from fixed name tables rather than Intl, for the same reason money is
+ * formatted by hand: Hermes builds vary in their Intl support, and a heading
+ * that silently renders as a raw number on device is easy to miss.
+ */
+export function formatDayLabel(date: IsoDate, today: IsoDate = todayIso()): string {
+  const iso = assertIsoDate(date);
+
+  if (iso === today) {
+    return 'Today';
+  }
+  if (iso === shiftDays(today, -1)) {
+    return 'Yesterday';
+  }
+
+  const [year, month, day] = iso.split('-').map(Number);
+  const weekday = WEEKDAY_NAMES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  const monthName = MONTH_NAMES[month - 1];
+
+  return iso.slice(0, 4) === today.slice(0, 4)
+    ? `${weekday} ${day} ${monthName}`
+    : `${weekday} ${day} ${monthName} ${year}`;
+}
+
+const FULL_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+/** A month heading, e.g. 'November 2026'. */
+export function formatMonthLabel(month: IsoMonth): string {
+  if (!isIsoMonth(month)) {
+    throw new InvalidDateError(month);
+  }
+  return `${FULL_MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+}

@@ -48,10 +48,12 @@ words instead of pasting it.
 - **Dates spent are ISO date strings** (`'2026-11-05'`), no time, no timezone.
 - Functional components, hooks, named exports.
 - Co-locate tests as `*.test.ts` beside the file under test.
-- **`render` from `@testing-library/react-native` is async.** Always
-  `await render(...)`. v14 made it return a Promise; synchronous examples from
-  older docs or from memory are wrong and fail confusingly.
-
+- **`@testing-library/react-native` v14 is async throughout.** `await render(...)`,
+  `await fireEvent.press(...)`, `await fireEvent.changeText(...)` — all of them
+  return Promises. Synchronous examples from older docs or from memory are
+  wrong, and the failures are confusing: elements go missing in later tests
+  rather than the offending call erroring. Read the installed `.d.ts` when
+  unsure.
 ## Working style
 
 - **Ask before adding a dependency.** Explain what it solves and what it costs.

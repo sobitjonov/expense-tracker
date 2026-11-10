@@ -9,7 +9,10 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <DatabaseProvider>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="add-expense" options={{ presentation: 'modal' }} />
+        </Stack>
       </DatabaseProvider>
     </ThemeProvider>
   );
