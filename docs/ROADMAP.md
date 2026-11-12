@@ -70,7 +70,8 @@ at M5 it is a migration plus a data fix plus every screen that read it.
 - [x] Saving navigates back and the new expense appears
 - [x] Empty state for a fresh install
 - [x] Add a real expense on device, force-quit, reopen, confirm it survived
-- [ ] Time the add flow with a stopwatch against the 5-second constraint
+- [x] Time the add flow with a stopwatch: measured under 5 seconds, so the
+      PRD's primary constraint holds at M2
 
 **Verify:** add a real expense on your phone. Force-quit the app. Reopen it.
 The expense is still there.
