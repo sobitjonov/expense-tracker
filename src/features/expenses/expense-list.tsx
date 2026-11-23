@@ -89,21 +89,29 @@ function ExpenseRow({
   readonly expense: Expense;
   readonly category: Category | undefined;
 }) {
+  const name = category?.name ?? 'Uncategorised';
+
   return (
-    <View style={styles.row}>
-      <View style={[styles.dot, { backgroundColor: category?.color ?? '#78909C' }]} />
+    <Link href={{ pathname: '/expense/[id]', params: { id: expense.id } }} asChild>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${name}, ${formatMoney(expense.amountMinor)}`}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      >
+        <View style={[styles.dot, { backgroundColor: category?.color ?? '#78909C' }]} />
 
-      <View style={styles.rowText}>
-        <ThemedText type="default">{category?.name ?? 'Uncategorised'}</ThemedText>
-        {expense.note !== null ? (
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {expense.note}
-          </ThemedText>
-        ) : null}
-      </View>
+        <View style={styles.rowText}>
+          <ThemedText type="default">{name}</ThemedText>
+          {expense.note !== null ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {expense.note}
+            </ThemedText>
+          ) : null}
+        </View>
 
-      <ThemedText type="default">{formatMoney(expense.amountMinor)}</ThemedText>
-    </View>
+        <ThemedText type="default">{formatMoney(expense.amountMinor)}</ThemedText>
+      </Pressable>
+    </Link>
   );
 }
 
@@ -160,6 +168,9 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
+  },
+  rowPressed: {
+    opacity: 0.6,
   },
   dot: {
     width: 10,

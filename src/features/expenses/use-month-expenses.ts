@@ -1,11 +1,12 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Category } from '@/data/types';
 import { useDatabase } from '@/features/database-provider';
 import type { IsoMonth } from '@/lib/dates';
 
 import { groupExpensesByDay, type DayGroup } from './group-expenses-by-day';
+import { useUndo } from './undo-provider';
 
 export interface MonthExpenses {
   readonly groups: readonly DayGroup[];
@@ -18,6 +19,7 @@ export interface MonthExpenses {
 
 export function useMonthExpenses(month: IsoMonth): MonthExpenses {
   const database = useDatabase();
+  const { restoreCount } = useUndo();
   const [groups, setGroups] = useState<readonly DayGroup[]>([]);
   const [categories, setCategories] = useState<readonly Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,13 +42,27 @@ export function useMonthExpenses(month: IsoMonth): MonthExpenses {
     }
   }, [database, month]);
 
-  // Reloads whenever this screen regains focus, which is what makes a new
-  // expense appear after the add screen pops.
+  // Covers returning from the add or edit screen, which is the usual way the
+  // data changes while this list exists.
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load])
   );
+
+  // An undo lands while this screen is already focused, so focus alone will
+  // never fire again. The ref means this reacts to a restore actually
+  // happening, rather than re-fetching whenever `load` changes identity.
+  const handledRestores = useRef(restoreCount);
+
+  useEffect(() => {
+    if (handledRestores.current === restoreCount) {
+      return;
+    }
+
+    handledRestores.current = restoreCount;
+    void load();
+  }, [restoreCount, load]);
 
   const categoriesById = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),

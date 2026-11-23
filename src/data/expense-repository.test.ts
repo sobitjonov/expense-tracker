@@ -194,3 +194,63 @@ describe('listByMonth', () => {
     await expect(database.expenses.listByMonth('2026-13')).rejects.toThrow();
   });
 });
+
+describe('restore', () => {
+  it('puts a deleted expense back exactly as it was', async () => {
+    const created = await database.expenses.create({
+      amountMinor: 1234,
+      categoryId: category.id,
+      spentOn: '2026-11-05',
+      note: 'Weekly shop',
+    });
+
+    await database.expenses.remove(created.id);
+    await expect(database.expenses.findById(created.id)).resolves.toBeNull();
+
+    // Time passes between the delete and the undo, so this also proves the
+    // original timestamps survive rather than being reset to now.
+    database.advanceClock(30_000);
+    await database.expenses.restore(created);
+
+    await expect(database.expenses.findById(created.id)).resolves.toEqual(created);
+  });
+
+  it('returns the expense to its month listing', async () => {
+    const created = await database.expenses.create({
+      amountMinor: 500,
+      categoryId: category.id,
+      spentOn: '2026-11-15',
+    });
+
+    await database.expenses.remove(created.id);
+    await expect(database.expenses.listByMonth('2026-11')).resolves.toEqual([]);
+
+    await database.expenses.restore(created);
+
+    await expect(database.expenses.listByMonth('2026-11')).resolves.toEqual([created]);
+  });
+
+  it('refuses to restore over an id that still exists', async () => {
+    const created = await database.expenses.create({
+      amountMinor: 500,
+      categoryId: category.id,
+      spentOn: '2026-11-15',
+    });
+
+    await expect(database.expenses.restore(created)).rejects.toThrow();
+  });
+
+  it('refuses to restore an expense whose category has since gone', async () => {
+    const doomed = await database.categories.create({ name: 'Temporary', color: '#000000' });
+    const created = await database.expenses.create({
+      amountMinor: 500,
+      categoryId: doomed.id,
+      spentOn: '2026-11-15',
+    });
+
+    await database.expenses.remove(created.id);
+    await database.db.run('DELETE FROM categories WHERE id = ?', [doomed.id]);
+
+    await expect(database.expenses.restore(created)).rejects.toThrow();
+  });
+});

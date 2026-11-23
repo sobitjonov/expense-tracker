@@ -87,9 +87,11 @@ Find out now whether that is true, while the flow is still cheap to redesign.
 
 ## M3 — Fix mistakes
 
-- [ ] Tap an expense to edit it
-- [ ] Delete with undo (toast, not a confirmation dialog)
-- [ ] Validation: no empty amount, no zero, no future date beyond today
+- [x] Tap an expense to edit it
+- [x] Delete with undo (toast, not a confirmation dialog)
+- [x] Validation: no empty amount, no zero, no future date beyond today, with
+      the reason shown rather than a dead Save button
+- [ ] Edit and delete on the phone; confirm undo restores the expense
 
 **Verify:** edit and delete on the phone; undo restores the expense.
 
@@ -146,3 +148,6 @@ Writing them down is what lets you say no without losing them.
   preference, and miscategorised expenses are worse than one extra tap.
 - A calendar picker for choosing a date far in the past.
 - Month switcher on the list (currently shows the current month only; M5).
+- Swipe-to-delete on the list row, so deleting does not require opening
+  the edit screen first.
+- Patch-level dependency updates within SDK 58 (`npx expo install --check`).

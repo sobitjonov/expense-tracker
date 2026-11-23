@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,45 +14,151 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import type { Expense } from '@/data/types';
 import { useDatabase } from '@/features/database-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayLabel, shiftDays, todayIso } from '@/lib/dates';
+import { fromMinor } from '@/lib/money';
 
 import { parseAmount } from './parse-amount';
 import { useActiveCategories } from './use-active-categories';
+import { useUndo } from './undo-provider';
 
+export interface ExpenseFormProps {
+  /** Omitted when creating; the expense being edited otherwise. */
+  readonly expenseId?: string;
+}
 
-export function AddExpenseForm() {
+export function ExpenseForm({ expenseId }: ExpenseFormProps) {
   const theme = useTheme();
   const database = useDatabase();
-  const { categories, isLoading } = useActiveCategories();
+  const { offerUndo } = useUndo();
+  const { categories, isLoading: isLoadingCategories } = useActiveCategories();
 
+  const isEditing = expenseId !== undefined;
   const today = todayIso();
+
+  const [existing, setExisting] = useState<Expense | null>(null);
+  const [isLoadingExpense, setIsLoadingExpense] = useState(isEditing);
   const [amountText, setAmountText] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [spentOn, setSpentOn] = useState(today);
   const [note, setNote] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (expenseId === undefined) {
+      return;
+    }
+
+    let cancelled = false;
+
+    database.expenses.findById(expenseId).then(
+      (found) => {
+        if (cancelled) {
+          return;
+        }
+        if (found !== null) {
+          setExisting(found);
+          setAmountText(fromMinor(found.amountMinor).toFixed(2));
+          setCategoryId(found.categoryId);
+          setSpentOn(found.spentOn);
+          setNote(found.note ?? '');
+        }
+        setIsLoadingExpense(false);
+      },
+      (cause: unknown) => {
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+          setIsLoadingExpense(false);
+        }
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [database, expenseId]);
+
   const amountMinor = parseAmount(amountText);
-  const canSave = amountMinor !== null && categoryId !== null && !isSaving;
+
+  // Spelled out rather than left as a dead button: a disabled Save with no
+  // reason is the most common way a form wastes someone's time.
+  const validationHint =
+    amountMinor === null
+      ? amountText.trim() === ''
+        ? 'Enter an amount'
+        : 'That is not a valid amount'
+      : categoryId === null
+        ? 'Choose a category'
+        : null;
+
+  const canSave = validationHint === null && !isBusy;
 
   async function save(): Promise<void> {
     if (amountMinor === null || categoryId === null) {
       return;
     }
 
-    setIsSaving(true);
+    setIsBusy(true);
     setError(null);
 
     try {
-      await database.expenses.create({ amountMinor, categoryId, spentOn, note });
+      if (expenseId === undefined) {
+        await database.expenses.create({ amountMinor, categoryId, spentOn, note });
+      } else {
+        await database.expenses.update(expenseId, { amountMinor, categoryId, spentOn, note });
+      }
       router.back();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
-      setIsSaving(false);
+      setIsBusy(false);
     }
+  }
+
+  async function deleteExpense(): Promise<void> {
+    if (existing === null) {
+      return;
+    }
+
+    setIsBusy(true);
+    setError(null);
+
+    try {
+      await database.expenses.remove(existing.id);
+      // Offered before navigating, so the toast is already up on the list.
+      offerUndo(existing);
+      router.back();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setIsBusy(false);
+    }
+  }
+
+  if (isLoadingExpense) {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.centre}>
+          <ActivityIndicator />
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
+
+  if (isEditing && existing === null) {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.centre}>
+          <ThemedText type="smallBold">That expense no longer exists</ThemedText>
+          <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
+            <ThemedText type="smallBold" themeColor="textSecondary">
+              Go back
+            </ThemedText>
+          </Pressable>
+        </SafeAreaView>
+      </ThemedView>
+    );
   }
 
   return (
@@ -63,12 +169,12 @@ export function AddExpenseForm() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.titleRow}>
-            <ThemedText type="subtitle">New expense</ThemedText>
+            <ThemedText type="subtitle">{isEditing ? 'Edit expense' : 'New expense'}</ThemedText>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.back()}
               hitSlop={12}
-              disabled={isSaving}
+              disabled={isBusy}
             >
               <ThemedText type="smallBold" themeColor="textSecondary">
                 Cancel
@@ -91,7 +197,7 @@ export function AddExpenseForm() {
                 keyboardType="decimal-pad"
                 placeholder="0.00"
                 placeholderTextColor={theme.textSecondary}
-                autoFocus
+                autoFocus={!isEditing}
                 accessibilityLabel="Amount"
                 style={[
                   styles.amountInput,
@@ -104,7 +210,7 @@ export function AddExpenseForm() {
               <ThemedText type="small" themeColor="textSecondary">
                 Category
               </ThemedText>
-              {isLoading ? (
+              {isLoadingCategories ? (
                 <ActivityIndicator />
               ) : (
                 <View style={styles.chips}>
@@ -184,6 +290,20 @@ export function AddExpenseForm() {
               />
             </View>
 
+            {isEditing ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Delete expense"
+                disabled={isBusy}
+                onPress={() => void deleteExpense()}
+                style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+              >
+                <ThemedText type="smallBold" style={styles.deleteLabel}>
+                  Delete expense
+                </ThemedText>
+              </Pressable>
+            ) : null}
+
             {error !== null ? (
               <ThemedText type="small" style={styles.error}>
                 {error}
@@ -191,26 +311,34 @@ export function AddExpenseForm() {
             ) : null}
           </ScrollView>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Save expense"
-            accessibilityState={{ disabled: !canSave }}
-            disabled={!canSave}
-            onPress={() => void save()}
-            style={({ pressed }) => [
-              styles.saveButton,
-              !canSave && styles.disabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            {isSaving ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <ThemedText type="smallBold" style={styles.saveLabel}>
-                Save
+          <View style={styles.footer}>
+            {validationHint !== null ? (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+                {validationHint}
               </ThemedText>
-            )}
-          </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Save expense"
+              accessibilityState={{ disabled: !canSave }}
+              disabled={!canSave}
+              onPress={() => void save()}
+              style={({ pressed }) => [
+                styles.saveButton,
+                !canSave && styles.disabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              {isBusy ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <ThemedText type="smallBold" style={styles.saveLabel}>
+                  {isEditing ? 'Save changes' : 'Save'}
+                </ThemedText>
+              )}
+            </Pressable>
+          </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
@@ -221,6 +349,13 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
   flex: { flex: 1 },
+  centre: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    padding: 24,
+  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -273,12 +408,26 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
   },
+  deleteButton: {
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+  deleteLabel: {
+    color: '#EF5350',
+  },
   error: {
     color: '#EF5350',
   },
+  footer: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  hint: {
+    textAlign: 'center',
+  },
   saveButton: {
-    marginHorizontal: 16,
-    marginBottom: 8,
     paddingVertical: 16,
     borderRadius: 14,
     backgroundColor: '#208AEF',

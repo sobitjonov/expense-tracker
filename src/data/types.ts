@@ -63,6 +63,13 @@ export interface ExpenseRepository {
   findById(id: string): Promise<Expense | null>;
   update(id: string, patch: ExpensePatch): Promise<void>;
   remove(id: string): Promise<void>;
+  /**
+   * Re-inserts a deleted expense with its original id and timestamps.
+   *
+   * Undo needs the row back exactly as it was, which `create` cannot do
+   * because it mints a new id and new timestamps.
+   */
+  restore(expense: Expense): Promise<void>;
   /** Newest first. Month is inclusive of its first day, exclusive of the next. */
   listByMonth(month: IsoMonth): Promise<Expense[]>;
 }

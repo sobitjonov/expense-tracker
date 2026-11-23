@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import { createTestDatabase, type TestDatabase } from '@/data/test-support';
 import { DatabaseProvider } from '@/features/database-provider';
+import { UndoProvider } from './undo-provider';
 import { todayIso } from '@/lib/dates';
 
 import { ExpenseList } from './expense-list';
@@ -35,7 +36,7 @@ async function renderList(): Promise<void> {
     <DatabaseProvider
       value={{ db: database.db, categories: database.categories, expenses: database.expenses }}
     >
-      <ExpenseList />
+      <UndoProvider><ExpenseList /></UndoProvider>
     </DatabaseProvider>
   );
 }

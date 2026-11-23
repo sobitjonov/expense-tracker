@@ -5,6 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    // .expo holds Expo's generated route types, which are not ours to lint.
+    ignores: ['dist/*', '.expo/*'],
   },
 ]);

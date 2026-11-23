@@ -83,6 +83,22 @@ export function createExpenseRepository(
       await db.run('DELETE FROM expenses WHERE id = ?', [id]);
     },
 
+    async restore(expense: Expense): Promise<void> {
+      await db.run(
+        `INSERT INTO expenses (id, amount_minor, category_id, spent_on, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          expense.id,
+          expense.amountMinor,
+          expense.categoryId,
+          expense.spentOn,
+          expense.note,
+          expense.createdAt,
+          expense.updatedAt,
+        ]
+      );
+    },
+
     async listByMonth(month: IsoMonth): Promise<Expense[]> {
       // Half-open range on an indexed TEXT column, rather than
       // strftime('%Y-%m', spent_on) = ?, which cannot use the index.

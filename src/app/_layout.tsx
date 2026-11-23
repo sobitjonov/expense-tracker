@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useColorScheme } from 'react-native';
 
 import { DatabaseProvider } from '@/features/database-provider';
+import { UndoProvider } from '@/features/expenses/undo-provider';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -9,10 +10,13 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <DatabaseProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="add-expense" options={{ presentation: 'modal' }} />
-        </Stack>
+        <UndoProvider>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="add-expense" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="expense/[id]" options={{ presentation: 'modal' }} />
+          </Stack>
+        </UndoProvider>
       </DatabaseProvider>
     </ThemeProvider>
   );
