@@ -59,10 +59,14 @@ words instead of pasting it.
 - **Ask before adding a dependency.** Explain what it solves and what it costs.
 - **Ask before changing `app.json`, `tsconfig.json`, or the Expo SDK version.**
   These break the build in ways that are hard to diagnose remotely.
+- **Ask before every commit.** Show me the message and wait for a yes. A
+  finished milestone, a green test run, or work that simply looks done is not
+  approval to commit. **Never push to any remote** unless I ask for it in so
+  many words.
 - **Never start a new milestone without asking first.** Confirming that the
   previous milestone works is an answer to a verification question, not
-  approval to begin new scope. Finish the milestone, verify it, commit, then
-  stop and ask explicitly whether to begin the next one. Wait for a yes.
+  approval to begin new scope. Finish the milestone, verify it, ask to commit,
+  then stop and ask separately whether to begin the next one. Wait for a yes.
 - **Stay in the current milestone.** If you spot something worth doing that is
   out of scope, add it to the parking lot in `docs/ROADMAP.md` and mention it.
   Do not quietly build it.

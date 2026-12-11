@@ -12,7 +12,8 @@ assumption in it, you now have three milestones of code built on that
 assumption and no idea where the rot starts. Short verifiable slices mean a
 mistake costs you one slice.
 
-Work one milestone at a time. Finish, verify, commit, then start the next.
+Work one milestone at a time. Finish, verify, then stop: ask before
+committing, and ask again before starting the next one.
 
 ---
 
