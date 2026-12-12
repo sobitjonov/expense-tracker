@@ -45,10 +45,10 @@ async function renderForm(expenseId?: string): Promise<void> {
   );
 }
 
-async function anExpense() {
+async function anExpense(amountMinor = 1234) {
   const [groceries] = await database.categories.list();
   return database.expenses.create({
-    amountMinor: 1234,
+    amountMinor,
     categoryId: groceries.id,
     spentOn: todayIso(),
     note: 'Weekly shop',
@@ -181,6 +181,14 @@ describe('ExpenseForm, editing', () => {
     expect(screen.getByDisplayValue('Weekly shop')).toBeTruthy();
     expect(screen.getByText('Edit expense')).toBeTruthy();
     expect(screen.getByText('Save changes')).toBeTruthy();
+  });
+
+  it('prefills a whole-sum amount without decimals the keypad cannot type', async () => {
+    const created = await anExpense(4500000);
+
+    await renderForm(created.id);
+
+    expect(await screen.findByDisplayValue('45000')).toBeTruthy();
   });
 
   it('saves a changed amount without minting a new row', async () => {

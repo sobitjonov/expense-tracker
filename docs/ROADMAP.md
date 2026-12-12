@@ -166,9 +166,10 @@ complete, tested design system that costs nothing to adopt.
 
 - [x] Mockups of the list, the add screen, the summary and dark mode, on a
       design canvas; the go-ahead to build them given 12 December
-- [ ] Currency decided. Every amount now shows a symbol, from one constant
-      (`CURRENCY_SYMBOL`, currently a `$` placeholder); which currency is
-      still an open question in the PRD
+- [x] Currency decided: Uzbek sum, whole sums, `45 000 soʻm` (decision log,
+      12 December). Not yet seen on the phone: the amount field changed from
+      a leading `$` to a right-aligned number with `soʻm` after it, which the
+      mockup does not show
 - [x] Design tokens: spacing scale, radii, iOS text styles, semantic colours
 - [x] Building blocks: SectionHeader, GroupedSection, GroupedCell, ListRow,
       Button (primary, secondary, destructive), TextButton, IconButton,
@@ -220,5 +221,9 @@ Writing them down is what lets you say no without losing them.
   `npx expo-doctor` works. Adding it is a dependency change. Its version
   check also now reports three minor-version mismatches within SDK 58
   (`expo`, `expo-router`, `react-native-screens`), not just patches.
+- Group digits in the amount field while typing (`1 250 000`, not
+  `1250000`). Sum amounts run to 6–7 digits, which are hard to check at a
+  glance; deferred because reformatting a field mid-typing moves the cursor.
+- A `000` key or quick amounts above the keypad, for the same reason.
 - The unused Android icon files in `assets/images`, left from the template.
   The app is iOS only.

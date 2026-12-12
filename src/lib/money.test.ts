@@ -4,6 +4,7 @@ import {
   formatMoney,
   fromMinor,
   InvalidAmountError,
+  toAmountInput,
   toMinor,
 } from './money';
 
@@ -80,21 +81,28 @@ describe('integer arithmetic avoids float drift', () => {
     const total = Array.from({ length: 100 }, () => toMinor('10.10')).reduce((a, b) => a + b, 0);
 
     expect(total).toBe(101000);
-    expect(formatMoney(total)).toBe('1,010.00');
+    expect(formatMoney(total)).toBe('1 010');
   });
 });
 
 describe('formatMoney', () => {
   it.each([
-    [0, '0.00'],
-    [5, '0.05'],
-    [50, '0.50'],
-    [1234, '12.34'],
-    [100000, '1,000.00'],
-    [123456789, '1,234,567.89'],
-    [-1234, '-12.34'],
-    [-5, '-0.05'],
-  ])('formats %i as %s', (minor, expected) => {
+    [0, '0'],
+    [100, '1'],
+    [4500000, '45 000'],
+    [123456700, '1 234 567'],
+    [-120000, '-1 200'],
+  ])('formats %i as whole sums: %p', (minor, expected) => {
+    expect(formatMoney(minor)).toBe(expected);
+  });
+
+  it.each([
+    [5, '0,05'],
+    [50, '0,50'],
+    [1234, '12,34'],
+    [123456789, '1 234 567,89'],
+    [-5, '-0,05'],
+  ])('keeps a stored fraction rather than rounding it away: %i as %p', (minor, expected) => {
     expect(formatMoney(minor)).toBe(expected);
   });
 
@@ -103,14 +111,29 @@ describe('formatMoney', () => {
   });
 });
 
+describe('toAmountInput', () => {
+  it.each([
+    [4500000, '45000'],
+    [100, '1'],
+    [1234, '12.34'],
+    [50, '0.50'],
+  ])('turns %i into %p, which toMinor reads back', (minor, expected) => {
+    expect(toAmountInput(minor)).toBe(expected);
+    expect(toMinor(expected)).toBe(minor);
+  });
+});
+
 describe('formatCurrency', () => {
-  it('puts the symbol before the grouped amount', () => {
-    expect(formatCurrency(123450)).toBe(`${CURRENCY_SYMBOL}1,234.50`);
+  it('puts the symbol after the grouped amount, joined by a no-break space', () => {
+    expect(formatCurrency(4500000)).toBe(`45 000 ${CURRENCY_SYMBOL}`);
   });
 
-  // "$-5.00" is how a naive prefix reads; nobody writes money that way.
-  it('puts a minus sign before the symbol', () => {
-    expect(formatCurrency(-5)).toBe(`-${CURRENCY_SYMBOL}0.05`);
+  it('uses the Uzbek Latin letter in soʻm, not an apostrophe', () => {
+    expect(CURRENCY_SYMBOL).toBe('soʻm');
+  });
+
+  it('puts a minus sign at the front', () => {
+    expect(formatCurrency(-120000)).toBe(`-1 200 ${CURRENCY_SYMBOL}`);
   });
 
   it('rejects non-integer input, as formatMoney does', () => {

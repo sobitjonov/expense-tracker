@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 
 import { createTestDatabase, type TestDatabase } from '@/data/test-support';
 import { DatabaseProvider } from '@/features/database-provider';
-import { CURRENCY_SYMBOL } from '@/lib/money';
+import { formatCurrency } from '@/lib/money';
 import { UndoProvider } from './undo-provider';
 import { formatMonthLabel, monthOf, todayIso } from '@/lib/dates';
 
@@ -70,7 +70,7 @@ describe('ExpenseList', () => {
 
     expect(await screen.findByText('Groceries')).toBeTruthy();
     expect(screen.getByText('Weekly shop')).toBeTruthy();
-    expect(screen.getAllByText(`${CURRENCY_SYMBOL}12.34`).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(formatCurrency(1234)).length).toBeGreaterThan(0);
   });
 
   it('heads today with Today and shows the day total', async () => {
@@ -87,7 +87,7 @@ describe('ExpenseList', () => {
     // Asked of the day heading: the month card above the list shows the same
     // figure when every expense falls on one day.
     expect(
-      screen.getByRole('header', { name: `Today, ${CURRENCY_SYMBOL}20.10 total` })
+      screen.getByRole('header', { name: `Today, ${formatCurrency(2010)} total` })
     ).toBeTruthy();
   });
 });
@@ -117,8 +117,8 @@ describe('ExpenseList, states and VoiceOver', () => {
 
     await renderList();
 
-    expect(await screen.findByLabelText(`Groceries, ${CURRENCY_SYMBOL}12.34, Weekly shop`)).toBeTruthy();
-    expect(screen.getByRole('header', { name: `Today, ${CURRENCY_SYMBOL}12.34 total` })).toBeTruthy();
+    expect(await screen.findByLabelText(`Groceries, ${formatCurrency(1234)}, Weekly shop`)).toBeTruthy();
+    expect(screen.getByRole('header', { name: `Today, ${formatCurrency(1234)} total` })).toBeTruthy();
   });
 
   it('opens with the month total in a card that links to the breakdown', async () => {
@@ -130,7 +130,7 @@ describe('ExpenseList, states and VoiceOver', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: `${formatMonthLabel(monthOf(todayIso()))}, ${CURRENCY_SYMBOL}20.00 spent`,
+        name: `${formatMonthLabel(monthOf(todayIso()))}, ${formatCurrency(2000)} spent`,
       })
     ).toBeTruthy();
   });
@@ -145,7 +145,7 @@ describe('ExpenseList, states and VoiceOver', () => {
     });
 
     await renderList();
-    await fireEvent.press(await screen.findByLabelText(`Groceries, ${CURRENCY_SYMBOL}4.50, Coffee`));
+    await fireEvent.press(await screen.findByLabelText(`Groceries, ${formatCurrency(450)}, Coffee`));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: '/expense/[id]', params: { id: created.id } });
 

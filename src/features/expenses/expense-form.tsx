@@ -25,7 +25,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { readableTextOn } from '@/lib/contrast';
 import { formatDayLabel, shiftDays, todayIso } from '@/lib/dates';
 import { confirmSaved } from '@/lib/haptics';
-import { CURRENCY_SYMBOL, fromMinor } from '@/lib/money';
+import { CURRENCY_SYMBOL, toAmountInput } from '@/lib/money';
 
 import { parseAmount } from './parse-amount';
 import { useActiveCategories } from './use-active-categories';
@@ -75,7 +75,7 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
         }
         if (found !== null) {
           setExisting(found);
-          setAmountText(fromMinor(found.amountMinor).toFixed(2));
+          setAmountText(toAmountInput(found.amountMinor));
           setCategoryId(found.categoryId);
           setSpentOn(found.spentOn);
           setNote(found.note ?? '');
@@ -305,20 +305,22 @@ function AmountField({
 
   return (
     <View style={styles.amount}>
-      <ThemedText type="largeTitle" themeColor="textSecondary" accessibilityElementsHidden>
-        {CURRENCY_SYMBOL}
-      </ThemedText>
+      {/* number-pad has no decimal key: tiyin are out of circulation, and one
+          fewer key keeps the add flow inside its 5 seconds. */}
       <TextInput
         value={value}
         onChangeText={onChange}
-        keyboardType="decimal-pad"
-        placeholder="0.00"
+        keyboardType="number-pad"
+        placeholder="0"
         placeholderTextColor={theme.textSecondary}
         autoFocus={autoFocus}
         maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}
         accessibilityLabel="Amount"
         style={[styles.amountInput, { color: theme.text }]}
       />
+      <ThemedText type="largeTitle" themeColor="textSecondary" accessibilityElementsHidden>
+        {CURRENCY_SYMBOL}
+      </ThemedText>
     </View>
   );
 }
@@ -395,6 +397,7 @@ const styles = StyleSheet.create({
     flex: 1,
     ...Typography.amountEntry,
     fontVariant: ['tabular-nums'],
+    textAlign: 'right',
   },
   chips: {
     flexDirection: 'row',

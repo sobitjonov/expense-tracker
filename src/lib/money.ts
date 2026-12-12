@@ -1,5 +1,6 @@
 /**
- * Money is represented as an integer number of minor units (cents).
+ * Money is represented as an integer number of minor units: tiyin, 100 to the
+ * Uzbek sum, so the stored value is sums × 100.
  *
  * Floating-point cannot represent most decimal fractions exactly, so summing
  * float amounts drifts: 0.1 + 0.2 === 0.30000000000000004. Totals in a finance
@@ -8,6 +9,7 @@
  */
 
 const MINOR_PER_MAJOR = 100;
+const NO_BREAK_SPACE = ' ';
 const AMOUNT_PATTERN = /^(-)?(\d*)(?:\.(\d*))?$/;
 
 export class InvalidAmountError extends Error {
@@ -66,11 +68,16 @@ export function fromMinor(minor: number): number {
 }
 
 /**
- * Formats minor units as a grouped decimal string, e.g. 123456789 -> "1,234,567.89".
+ * Formats minor units the Uzbek way: 4500000 -> "45 000", 1234 -> "12,34".
+ *
+ * Tiyin are out of circulation, so whole sums are the norm and ",00" on every
+ * amount would be noise. A fraction is still shown when one is stored, rather
+ * than rounded away, so a total never misreports what is in the database.
  *
  * Grouping is done by hand rather than with Intl or toLocaleString, because
  * Hermes builds vary in their Intl support and a totals column that silently
- * loses its separators on device is hard to notice.
+ * loses its separators on device is hard to notice. The separator is a
+ * no-break space so an amount never wraps across two lines.
  */
 export function formatMoney(minor: number): string {
   assertInteger(minor);
@@ -78,10 +85,23 @@ export function formatMoney(minor: number): string {
   const sign = minor < 0 ? '-' : '';
   const absolute = Math.abs(minor);
   const whole = Math.floor(absolute / MINOR_PER_MAJOR);
-  const cents = absolute % MINOR_PER_MAJOR;
-  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const fraction = absolute % MINOR_PER_MAJOR;
+  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, NO_BREAK_SPACE);
 
-  return `${sign}${grouped}.${String(cents).padStart(2, '0')}`;
+  return fraction === 0
+    ? `${sign}${grouped}`
+    : `${sign}${grouped},${String(fraction).padStart(2, '0')}`;
+}
+
+/**
+ * Minor units as text for the amount field to edit: "45000", or "12.34" when a
+ * fraction is stored. No grouping, because the field is parsed by `toMinor`.
+ */
+export function toAmountInput(minor: number): string {
+  assertInteger(minor);
+  return minor % MINOR_PER_MAJOR === 0
+    ? String(minor / MINOR_PER_MAJOR)
+    : fromMinor(minor).toFixed(2);
 }
 
 function assertInteger(minor: number): void {
@@ -91,17 +111,12 @@ function assertInteger(minor: number): void {
 }
 
 /**
- * The one currency the app records in. The PRD rules out multiple currencies
- * for v1; which one is still an open question there, so it lives here, once,
- * rather than in every label.
+ * The one currency the app records in: the Uzbek sum, in the Latin
+ * orthography. U+02BB is the official letter in "soʻm", not an apostrophe.
  */
-export const CURRENCY_SYMBOL = '$';
+export const CURRENCY_SYMBOL = 'soʻm';
 
-/** An amount as people read it: "$1,234.50", "-$0.05". */
+/** An amount as people read it: "45 000 soʻm", "-1 200 soʻm". */
 export function formatCurrency(minor: number): string {
-  const digits = formatMoney(minor);
-
-  return digits.startsWith('-')
-    ? `-${CURRENCY_SYMBOL}${digits.slice(1)}`
-    : `${CURRENCY_SYMBOL}${digits}`;
+  return `${formatMoney(minor)}${NO_BREAK_SPACE}${CURRENCY_SYMBOL}`;
 }
