@@ -149,3 +149,26 @@ export function formatMonthLabel(month: IsoMonth): string {
   }
   return `${FULL_MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 }
+
+/**
+ * Shifts a month, carrying across year boundaries.
+ *
+ * The modulo is written to stay positive for negative deltas, since
+ * JavaScript's `%` keeps the sign of the dividend: `-1 % 12` is `-1`.
+ */
+export function shiftMonths(month: IsoMonth, delta: number): IsoMonth {
+  if (!isIsoMonth(month)) {
+    throw new InvalidDateError(month);
+  }
+
+  const index = Number(month.slice(0, 4)) * 12 + (Number(month.slice(5, 7)) - 1) + delta;
+  const year = Math.floor(index / 12);
+  const monthNumber = ((index % 12) + 12) % 12 + 1;
+
+  return `${year}-${String(monthNumber).padStart(2, '0')}`;
+}
+
+/** The month a date falls in, for the device's local today. */
+export function currentMonth(now: Date = new Date()): IsoMonth {
+  return monthOf(todayIso(now));
+}

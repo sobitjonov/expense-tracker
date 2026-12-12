@@ -33,17 +33,31 @@ export function ExpenseList() {
             </ThemedText>
           </View>
 
-          <Link href="/categories" asChild>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Manage categories"
-              hitSlop={12}
-            >
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                Categories
-              </ThemedText>
-            </Pressable>
-          </Link>
+          <View style={styles.headerActions}>
+            <Link href="/summary" asChild>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="View month summary"
+                hitSlop={12}
+              >
+                <ThemedText type="smallBold" themeColor="textSecondary">
+                  Summary
+                </ThemedText>
+              </Pressable>
+            </Link>
+
+            <Link href="/categories" asChild>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Manage categories"
+                hitSlop={12}
+              >
+                <ThemedText type="smallBold" themeColor="textSecondary">
+                  Categories
+                </ThemedText>
+              </Pressable>
+            </Link>
+          </View>
         </View>
 
         {error !== null ? (
@@ -157,6 +171,12 @@ const styles = StyleSheet.create({
   },
   headerText: {
     gap: 2,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+    paddingTop: 6,
   },
   listContent: {
     flexGrow: 1,

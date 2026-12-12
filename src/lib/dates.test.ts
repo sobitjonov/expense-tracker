@@ -1,4 +1,5 @@
 import {
+  currentMonth,
   firstDayOfMonth,
   firstDayOfNextMonth,
   formatDayLabel,
@@ -8,6 +9,7 @@ import {
   isIsoMonth,
   monthOf,
   shiftDays,
+  shiftMonths,
   todayIso,
 } from './dates';
 
@@ -130,5 +132,37 @@ describe('formatMonthLabel', () => {
 
   it('rejects a malformed month', () => {
     expect(() => formatMonthLabel('2026-13')).toThrow(InvalidDateError);
+  });
+});
+
+describe('shiftMonths', () => {
+  it.each([
+    ['2026-11', 1, '2026-12'],
+    ['2026-11', -1, '2026-10'],
+    ['2026-12', 1, '2027-01'],
+    ['2026-01', -1, '2025-12'],
+    ['2026-11', 0, '2026-11'],
+    ['2026-11', 12, '2027-11'],
+    ['2026-11', -12, '2025-11'],
+    ['2026-01', -13, '2024-12'],
+    ['2026-12', 13, '2028-01'],
+  ])('%s shifted by %i is %s', (month, delta, expected) => {
+    expect(shiftMonths(month, delta)).toBe(expected);
+  });
+
+  it('round-trips in both directions', () => {
+    expect(shiftMonths(shiftMonths('2026-01', -1), 1)).toBe('2026-01');
+    expect(shiftMonths(shiftMonths('2026-12', 1), -1)).toBe('2026-12');
+  });
+
+  it('rejects a malformed month', () => {
+    expect(() => shiftMonths('2026-13', 1)).toThrow(InvalidDateError);
+  });
+});
+
+describe('currentMonth', () => {
+  it('uses local date parts, not UTC', () => {
+    // 11pm on 31 December locally: toISOString() would roll into January.
+    expect(currentMonth(new Date(2026, 11, 31, 23, 30, 0))).toBe('2026-12');
   });
 });

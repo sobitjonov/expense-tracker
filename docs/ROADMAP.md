@@ -113,9 +113,12 @@ Find out now whether that is true, while the flow is still cheap to redesign.
 
 ## M5 — Know my month
 
-- [ ] Month summary: total and per-category breakdown, biggest first
-- [ ] Simple horizontal bar per category
-- [ ] Month switcher (previous / next, no navigating past empty future months)
+- [x] Month summary: total and per-category breakdown, biggest first
+- [x] Simple horizontal bar per category
+- [x] Month switcher (previous / next, no navigating past empty future months)
+- [x] Tests prove the per-category totals reconcile to the month total exactly,
+      across awkward cent values and across a thousand rows
+- [ ] Check the reconciliation once by hand on the phone, with a calculator
 
 **Verify:** the per-category totals add up to exactly the month total. Check it
 by hand once with a calculator — this is where integer cents earns its keep.
@@ -159,3 +162,5 @@ Writing them down is what lets you say no without losing them.
   NULL; nothing in the UI sets or shows it.
 - Reordering categories by drag. `sort_order` exists and is respected, but
   only the creation order ever writes it.
+- A month switcher on the expense list itself. The list shows the current
+  month only; browsing history happens on the summary screen.
