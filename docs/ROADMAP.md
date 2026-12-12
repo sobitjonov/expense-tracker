@@ -167,9 +167,8 @@ complete, tested design system that costs nothing to adopt.
 - [x] Mockups of the list, the add screen, the summary and dark mode, on a
       design canvas; the go-ahead to build them given 12 December
 - [x] Currency decided: Uzbek sum, whole sums, `45 000 soʻm` (decision log,
-      12 December). Not yet seen on the phone: the amount field changed from
-      a leading `$` to a right-aligned number with `soʻm` after it, which the
-      mockup does not show
+      12 December). The amount field (a right-aligned number with `soʻm`
+      after it, not in the mockup) checked on the phone 12 December
 - [x] Design tokens: spacing scale, radii, iOS text styles, semantic colours
 - [x] Building blocks: SectionHeader, GroupedSection, GroupedCell, ListRow,
       Button (primary, secondary, destructive), TextButton, IconButton,
@@ -183,7 +182,8 @@ complete, tested design system that costs nothing to adopt.
 - [x] Each screen compared with its mockup on the phone. The first check
       found cards, rows and buttons unstyled (`Link asChild` stripping
       styles); after the fix they match
-- [ ] Re-time the add flow: still under 5 seconds
+- [x] Re-time the add flow: still under 5 seconds with sum amounts,
+      confirmed on the phone 12 December
 
 **Verify:** each screen on the phone next to its mockup; the add flow re-timed
 with a stopwatch, because a redesign is exactly how a fast flow gets slower.
@@ -227,3 +227,8 @@ Writing them down is what lets you say no without losing them.
 - A `000` key or quick amounts above the keypad, for the same reason.
 - The unused Android icon files in `assets/images`, left from the template.
   The app is iOS only.
+- See the expenses inside a category on the summary (raised 12 December).
+  The summary answers "how much went to Food" but not "on what". This
+  changes PRD capability 5, so it needs a PRD row, a mockup of the open
+  and closed states, and a decision between expanding in place and opening
+  a separate screen before any code.
