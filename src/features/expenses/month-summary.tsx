@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ErrorState, LoadingState } from '@/components/screen-states';
+import { Stepper } from '@/components/stepper';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,10 +15,9 @@ import type { CategorySummary } from './summarise-month';
 import { useMonthSummary } from './use-month-summary';
 
 export function MonthSummary() {
-  const theme = useTheme();
   const thisMonth = currentMonth();
   const [month, setMonth] = useState(thisMonth);
-  const { summary, isLoading, error } = useMonthSummary(month);
+  const { summary, isLoading, error, retry } = useMonthSummary(month);
 
   // Future months hold nothing, since an expense cannot be dated past today.
   const canGoForward = month < thisMonth;
@@ -25,7 +26,9 @@ export function MonthSummary() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.titleRow}>
-          <ThemedText type="subtitle">Summary</ThemedText>
+          <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
+            Summary
+          </ThemedText>
           <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
             <ThemedText type="smallBold" themeColor="textSecondary">
               Done
@@ -33,49 +36,39 @@ export function MonthSummary() {
           </Pressable>
         </View>
 
-        <View style={[styles.switcher, { backgroundColor: theme.backgroundElement }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Previous month"
-            onPress={() => setMonth(shiftMonths(month, -1))}
-            hitSlop={8}
-            style={styles.switcherButton}
-          >
-            <ThemedText type="subtitle">-</ThemedText>
-          </Pressable>
-
-          <ThemedText type="smallBold">{formatMonthLabel(month)}</ThemedText>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Next month"
-            disabled={!canGoForward}
-            onPress={() => setMonth(shiftMonths(month, 1))}
-            hitSlop={8}
-            style={[styles.switcherButton, !canGoForward && styles.disabled]}
-          >
-            <ThemedText type="subtitle">+</ThemedText>
-          </Pressable>
+        <View style={styles.switcher}>
+          <Stepper
+            accessibilityLabel="Month"
+            valueLabel={formatMonthLabel(month)}
+            decrementLabel="Previous month"
+            incrementLabel="Next month"
+            onDecrement={() => setMonth(shiftMonths(month, -1))}
+            onIncrement={() => setMonth(shiftMonths(month, 1))}
+            canIncrement={canGoForward}
+          />
         </View>
 
         {error !== null ? (
-          <View style={styles.centre}>
-            <ThemedText type="smallBold">Could not load the summary</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {error.message}
-            </ThemedText>
-          </View>
+          <ErrorState
+            title="Could not load the summary"
+            error={error}
+            action={{ label: 'Try again', onPress: retry }}
+          />
         ) : isLoading ? (
-          <View style={styles.centre}>
-            <ActivityIndicator />
-          </View>
+          <LoadingState />
         ) : (
           <ScrollView contentContainerStyle={styles.body}>
-            <View style={styles.totalBlock}>
+            <View
+              accessible
+              accessibilityLabel={`Total spent, ${formatMoney(summary.totalMinor)}`}
+              style={styles.totalBlock}
+            >
               <ThemedText type="small" themeColor="textSecondary">
                 Total spent
               </ThemedText>
-              <ThemedText type="title" accessibilityLabel={`Total ${formatMoney(summary.totalMinor)}`}>
+              {/* Shrinks rather than wraps: a total broken across two lines
+                  at large text sizes reads as two numbers. */}
+              <ThemedText type="title" numberOfLines={1} adjustsFontSizeToFit>
                 {formatMoney(summary.totalMinor)}
               </ThemedText>
             </View>
@@ -102,7 +95,11 @@ function CategoryBar({ item }: { readonly item: CategorySummary }) {
   const percentage = Math.round(item.share * 100);
 
   return (
-    <View style={styles.categoryRow}>
+    <View
+      accessible
+      accessibilityLabel={`${item.name}, ${formatMoney(item.totalMinor)}, ${percentage} percent`}
+      style={styles.categoryRow}
+    >
       <View style={styles.categoryLabels}>
         <ThemedText type="default" style={styles.categoryName} numberOfLines={1}>
           {item.name}
@@ -133,28 +130,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
   },
+  title: {
+    flexShrink: 1,
+  },
   switcher: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     marginHorizontal: 16,
-    borderRadius: 14,
-    paddingHorizontal: 8,
-  },
-  switcherButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
-  centre: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    padding: 24,
   },
   body: {
     padding: 16,
@@ -185,8 +170,5 @@ const styles = StyleSheet.create({
   fill: {
     height: 10,
     borderRadius: 5,
-  },
-  disabled: {
-    opacity: 0.3,
   },
 });

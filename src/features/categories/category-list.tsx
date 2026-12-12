@@ -1,7 +1,8 @@
 import { Link, router } from 'expo-router';
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ErrorState, LoadingState } from '@/components/screen-states';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import type { Category } from '@/data/types';
@@ -11,7 +12,7 @@ import { useCategories } from './use-categories';
 
 export function CategoryList() {
   const theme = useTheme();
-  const { categories, isLoading, error } = useCategories();
+  const { categories, isLoading, error, retry } = useCategories();
 
   const active = categories.filter((category) => !category.isArchived);
   const archived = categories.filter((category) => category.isArchived);
@@ -25,7 +26,9 @@ export function CategoryList() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <View style={styles.titleRow}>
-          <ThemedText type="subtitle">Categories</ThemedText>
+          <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
+            Categories
+          </ThemedText>
           <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
             <ThemedText type="smallBold" themeColor="textSecondary">
               Done
@@ -34,16 +37,13 @@ export function CategoryList() {
         </View>
 
         {error !== null ? (
-          <View style={styles.centre}>
-            <ThemedText type="smallBold">Could not load your categories</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {error.message}
-            </ThemedText>
-          </View>
+          <ErrorState
+            title="Could not load your categories"
+            error={error}
+            action={{ label: 'Try again', onPress: retry }}
+          />
         ) : isLoading ? (
-          <View style={styles.centre}>
-            <ActivityIndicator />
-          </View>
+          <LoadingState />
         ) : (
           <SectionList
             sections={sections}
@@ -51,7 +51,12 @@ export function CategoryList() {
             contentContainerStyle={styles.listContent}
             stickySectionHeadersEnabled={false}
             renderSectionHeader={({ section }) => (
-              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionHeader}>
+              <ThemedText
+                type="smallBold"
+                themeColor="textSecondary"
+                accessibilityRole="header"
+                style={styles.sectionHeader}
+              >
                 {section.title}
               </ThemedText>
             )}
@@ -104,16 +109,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
   },
-  centre: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    padding: 24,
+  title: {
+    flexShrink: 1,
   },
   listContent: {
     flexGrow: 1,

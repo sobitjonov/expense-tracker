@@ -9,7 +9,8 @@ export interface CategoryListState {
   readonly categories: readonly Category[];
   readonly isLoading: boolean;
   readonly error: Error | null;
-  reload: () => void;
+  /** Clears a failure and loads again, showing the loading state meanwhile. */
+  retry: () => void;
 }
 
 export function useCategories(): CategoryListState {
@@ -39,7 +40,9 @@ export function useCategories(): CategoryListState {
     categories,
     isLoading,
     error,
-    reload: () => {
+    retry: () => {
+      setError(null);
+      setIsLoading(true);
       void load();
     },
   };

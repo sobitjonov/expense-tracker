@@ -7,6 +7,7 @@ export interface ActiveCategories {
   readonly categories: readonly Category[];
   readonly isLoading: boolean;
   readonly error: Error | null;
+  retry: () => void;
 }
 
 /** Categories offered in the picker: archived ones are deliberately excluded. */
@@ -15,6 +16,7 @@ export function useActiveCategories(): ActiveCategories {
   const [categories, setCategories] = useState<readonly Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +39,16 @@ export function useActiveCategories(): ActiveCategories {
     return () => {
       cancelled = true;
     };
-  }, [database]);
+  }, [database, attempt]);
 
-  return { categories, isLoading, error };
+  return {
+    categories,
+    isLoading,
+    error,
+    retry: () => {
+      setError(null);
+      setIsLoading(true);
+      setAttempt((count) => count + 1);
+    },
+  };
 }

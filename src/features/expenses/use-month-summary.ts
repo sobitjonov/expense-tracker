@@ -12,6 +12,8 @@ export interface MonthSummaryState {
   readonly summary: MonthSummary;
   readonly isLoading: boolean;
   readonly error: Error | null;
+  /** Clears a failure and loads again, showing the loading state meanwhile. */
+  retry: () => void;
 }
 
 export function useMonthSummary(month: IsoMonth): MonthSummaryState {
@@ -22,6 +24,7 @@ export function useMonthSummary(month: IsoMonth): MonthSummaryState {
 
   const load = useCallback(async (): Promise<void> => {
     setIsLoading(true);
+    setError(null);
 
     try {
       const [expenses, categories] = await Promise.all([
@@ -34,7 +37,6 @@ export function useMonthSummary(month: IsoMonth): MonthSummaryState {
       setSummary(
         summariseMonth(expenses, new Map(categories.map((category) => [category.id, category])))
       );
-      setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error(String(cause)));
     } finally {
@@ -50,5 +52,12 @@ export function useMonthSummary(month: IsoMonth): MonthSummaryState {
     }, [load])
   );
 
-  return { summary, isLoading, error };
+  return {
+    summary,
+    isLoading,
+    error,
+    retry: () => {
+      void load();
+    },
+  };
 }

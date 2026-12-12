@@ -1,4 +1,5 @@
 import type { Category, Expense } from '@/data/types';
+import { UNKNOWN_CATEGORY_COLOR } from '@/features/categories/category-palette';
 
 export interface CategorySummary {
   readonly categoryId: string;
@@ -16,7 +17,6 @@ export interface MonthSummary {
 }
 
 const UNKNOWN_NAME = 'Uncategorised';
-const UNKNOWN_COLOR = '#78909C';
 
 /**
  * Totals a month's expenses overall and per category.
@@ -47,7 +47,7 @@ export function summariseMonth(
       return {
         categoryId,
         name: category?.name ?? UNKNOWN_NAME,
-        color: category?.color ?? UNKNOWN_COLOR,
+        color: category?.color ?? UNKNOWN_CATEGORY_COLOR,
         totalMinor: categoryTotal,
         // Guarded because a month with no expenses has a zero total, and the
         // bars would otherwise be NaN wide.

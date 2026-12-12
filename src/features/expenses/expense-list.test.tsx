@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import { createTestDatabase, type TestDatabase } from '@/data/test-support';
@@ -28,6 +28,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  jest.restoreAllMocks();
   await database.close();
 });
 
@@ -82,5 +83,35 @@ describe('ExpenseList', () => {
     expect(await screen.findByText('Today')).toBeTruthy();
     // The day total is exact: 10.00 + 10.10, not 20.099999.
     expect(screen.getByText('20.10')).toBeTruthy();
+  });
+});
+
+describe('ExpenseList, states and VoiceOver', () => {
+  it('offers a retry when the expenses fail to load', async () => {
+    jest.spyOn(database.expenses, 'listByMonth').mockRejectedValueOnce(new Error('database is locked'));
+
+    await renderList();
+
+    expect(await screen.findByText('Could not load your expenses')).toBeTruthy();
+    expect(screen.getByText('database is locked')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Try again'));
+
+    expect(await screen.findByText('Nothing logged this month')).toBeTruthy();
+  });
+
+  it('reads a row as category, amount and note, and a day as a heading with its total', async () => {
+    const [groceries] = await database.categories.list();
+    await database.expenses.create({
+      amountMinor: 1234,
+      categoryId: groceries.id,
+      spentOn: todayIso(),
+      note: 'Weekly shop',
+    });
+
+    await renderList();
+
+    expect(await screen.findByLabelText('Groceries, 12.34, Weekly shop')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Today, 12.34 total' })).toBeTruthy();
   });
 });

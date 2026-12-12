@@ -1,13 +1,17 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { createTestDatabase, type TestDatabase } from '@/data/test-support';
 import { DatabaseProvider } from '@/features/database-provider';
 import { monthOf, todayIso } from '@/lib/dates';
+import { confirmSaved } from '@/lib/haptics';
 
 import { ExpenseForm } from './expense-form';
-import { UNDO_WINDOW_MS, UndoProvider } from './undo-provider';
+import { UNDO_WINDOW_MS, UNDO_WINDOW_SCREEN_READER_MS, UndoProvider } from './undo-provider';
 
 const mockBack = jest.fn();
+
+jest.mock('@/lib/haptics', () => ({ confirmSaved: jest.fn() }));
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -19,11 +23,13 @@ let database: TestDatabase;
 
 beforeEach(async () => {
   mockBack.mockClear();
+  jest.mocked(confirmSaved).mockClear();
   database = await createTestDatabase();
   await database.categories.seedDefaults();
 });
 
 afterEach(async () => {
+  jest.restoreAllMocks();
   await database.close();
 });
 
@@ -245,6 +251,163 @@ describe('ExpenseForm, deleting', () => {
 
       expect(screen.queryByText('Expense deleted')).toBeNull();
       await expect(database.expenses.findById(created.id)).resolves.toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('ExpenseForm, feedback', () => {
+  async function fillAndSave(): Promise<void> {
+    await renderForm();
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '12.34');
+    await fireEvent.press(await screen.findByText('Groceries'));
+    await fireEvent.press(screen.getByLabelText('Save expense'));
+  }
+
+  it('plays the success haptic once the save has landed', async () => {
+    await fillAndSave();
+
+    await waitFor(() => {
+      expect(mockBack).toHaveBeenCalled();
+    });
+    expect(confirmSaved).toHaveBeenCalledTimes(1);
+    await expect(storedExpenses()).resolves.toHaveLength(1);
+  });
+
+  it('plays no haptic when the save fails, and says why', async () => {
+    jest.spyOn(database.expenses, 'create').mockRejectedValueOnce(new Error('disk I/O error'));
+
+    await fillAndSave();
+
+    expect(await screen.findByText('disk I/O error')).toBeTruthy();
+    expect(confirmSaved).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('explains a dimmed Save button to VoiceOver', async () => {
+    await renderForm();
+
+    expect(screen.getByLabelText('Save expense').props.accessibilityHint).toBe('Enter an amount');
+  });
+});
+
+describe('ExpenseForm, load failures', () => {
+  it('reports a failed load as an error, not as a deleted expense', async () => {
+    const created = await anExpense();
+    jest.spyOn(database.expenses, 'findById').mockRejectedValueOnce(new Error('database is locked'));
+
+    await renderForm(created.id);
+
+    expect(await screen.findByText('Could not open this expense')).toBeTruthy();
+    expect(screen.getByText('database is locked')).toBeTruthy();
+    expect(screen.queryByText('That expense no longer exists')).toBeNull();
+  });
+
+  it('offers a retry when the categories fail to load', async () => {
+    jest.spyOn(database.categories, 'list').mockRejectedValueOnce(new Error('database is locked'));
+
+    await renderForm();
+
+    expect(await screen.findByText('Could not load your categories')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Try again'));
+
+    expect(await screen.findByText('Groceries')).toBeTruthy();
+    expect(screen.queryByText('Could not load your categories')).toBeNull();
+  });
+});
+
+describe('ExpenseForm, VoiceOver date stepper', () => {
+  async function adjustDate(actionName: 'increment' | 'decrement'): Promise<void> {
+    await fireEvent(screen.getByRole('adjustable', { name: 'Date' }), 'accessibilityAction', {
+      nativeEvent: { actionName },
+    });
+  }
+
+  it('is one adjustable control that reads its value', async () => {
+    await renderForm();
+
+    expect(screen.getByRole('adjustable', { name: 'Date' }).props.accessibilityValue).toEqual({
+      text: 'Today',
+    });
+  });
+
+  it('steps back on a swipe down', async () => {
+    await renderForm();
+
+    await adjustDate('decrement');
+
+    expect(screen.getByRole('adjustable', { name: 'Date' }).props.accessibilityValue).toEqual({
+      text: 'Yesterday',
+    });
+  });
+
+  it('will not step past today on a swipe up', async () => {
+    await renderForm();
+
+    await adjustDate('increment');
+
+    expect(screen.getByRole('adjustable', { name: 'Date' }).props.accessibilityValue).toEqual({
+      text: 'Today',
+    });
+  });
+});
+
+describe('ExpenseForm, undo under VoiceOver', () => {
+  it('announces the undo offer', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    const created = await anExpense();
+
+    await renderForm(created.id);
+    await fireEvent.press(await screen.findByLabelText('Delete expense'));
+
+    expect(announce).toHaveBeenCalledWith('Expense deleted. Undo is available.', { queue: true });
+  });
+
+  it('keeps the offer up longer while VoiceOver is running', async () => {
+    // Once, not mockResolvedValue: React Native's jest setup already makes this
+    // a module-level mock, so spyOn returns that same mock and restoreAllMocks
+    // cannot undo a lasting implementation. It would leak into later tests.
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValueOnce(true);
+    jest.useFakeTimers();
+    try {
+      const created = await anExpense();
+
+      await renderForm(created.id);
+      await fireEvent.press(await screen.findByLabelText('Delete expense'));
+
+      await act(async () => {
+        jest.advanceTimersByTime(UNDO_WINDOW_MS + 1);
+      });
+      expect(screen.getByText('Expense deleted')).toBeTruthy();
+
+      await act(async () => {
+        jest.advanceTimersByTime(UNDO_WINDOW_SCREEN_READER_MS - UNDO_WINDOW_MS);
+      });
+      expect(screen.queryByText('Expense deleted')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('clears a failed undo message instead of leaving it on screen', async () => {
+    jest.useFakeTimers();
+    try {
+      const created = await anExpense();
+      jest.spyOn(database.expenses, 'restore').mockRejectedValueOnce(new Error('disk full'));
+
+      await renderForm(created.id);
+      await fireEvent.press(await screen.findByLabelText('Delete expense'));
+      await fireEvent.press(screen.getByLabelText('Undo delete'));
+
+      expect(await screen.findByText('Could not undo: disk full')).toBeTruthy();
+
+      await act(async () => {
+        jest.advanceTimersByTime(UNDO_WINDOW_MS + 1);
+      });
+
+      expect(screen.queryByText('Could not undo: disk full')).toBeNull();
     } finally {
       jest.useRealTimers();
     }

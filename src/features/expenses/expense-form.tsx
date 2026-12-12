@@ -12,12 +12,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ThemedText } from '@/components/themed-text';
+import { ErrorState, LoadingState } from '@/components/screen-states';
+import { Stepper } from '@/components/stepper';
+import { DISPLAY_MAX_FONT_SCALE, ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import type { Expense } from '@/data/types';
 import { useDatabase } from '@/features/database-provider';
 import { useTheme } from '@/hooks/use-theme';
+import { readableTextOn } from '@/lib/contrast';
 import { formatDayLabel, shiftDays, todayIso } from '@/lib/dates';
+import { confirmSaved } from '@/lib/haptics';
 import { fromMinor } from '@/lib/money';
 
 import { parseAmount } from './parse-amount';
@@ -33,13 +37,21 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
   const theme = useTheme();
   const database = useDatabase();
   const { offerUndo } = useUndo();
-  const { categories, isLoading: isLoadingCategories } = useActiveCategories();
+  const {
+    categories,
+    isLoading: isLoadingCategories,
+    error: categoriesError,
+    retry: retryCategories,
+  } = useActiveCategories();
 
   const isEditing = expenseId !== undefined;
   const today = todayIso();
 
   const [existing, setExisting] = useState<Expense | null>(null);
   const [isLoadingExpense, setIsLoadingExpense] = useState(isEditing);
+  // Kept apart from save errors: a failed load must not be mistaken for the
+  // expense having been deleted.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [amountText, setAmountText] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [spentOn, setSpentOn] = useState(today);
@@ -70,7 +82,7 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
       },
       (cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : String(cause));
+          setLoadError(cause instanceof Error ? cause.message : String(cause));
           setIsLoadingExpense(false);
         }
       }
@@ -110,6 +122,7 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
       } else {
         await database.expenses.update(expenseId, { amountMinor, categoryId, spentOn, note });
       }
+      confirmSaved();
       router.back();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -139,8 +152,22 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
   if (isLoadingExpense) {
     return (
       <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.centre}>
-          <ActivityIndicator />
+        <SafeAreaView style={styles.safeArea}>
+          <LoadingState />
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
+
+  if (loadError !== null) {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <ErrorState
+            title="Could not open this expense"
+            error={loadError}
+            action={{ label: 'Go back', onPress: () => router.back() }}
+          />
         </SafeAreaView>
       </ThemedView>
     );
@@ -169,7 +196,9 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.titleRow}>
-            <ThemedText type="subtitle">{isEditing ? 'Edit expense' : 'New expense'}</ThemedText>
+            <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
+              {isEditing ? 'Edit expense' : 'New expense'}
+            </ThemedText>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.back()}
@@ -198,6 +227,7 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
                 placeholder="0.00"
                 placeholderTextColor={theme.textSecondary}
                 autoFocus={!isEditing}
+                maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}
                 accessibilityLabel="Amount"
                 style={[
                   styles.amountInput,
@@ -210,8 +240,14 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
               <ThemedText type="small" themeColor="textSecondary">
                 Category
               </ThemedText>
-              {isLoadingCategories ? (
-                <ActivityIndicator />
+              {categoriesError !== null ? (
+                <ErrorState
+                  title="Could not load your categories"
+                  error={categoriesError}
+                  action={{ label: 'Try again', onPress: retryCategories }}
+                />
+              ) : isLoadingCategories ? (
+                <ActivityIndicator accessibilityLabel="Loading categories" />
               ) : (
                 <View style={styles.chips}>
                   {categories.map((category) => {
@@ -231,7 +267,7 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
                       >
                         <ThemedText
                           type="small"
-                          style={isSelected ? styles.chipLabelSelected : undefined}
+                          style={isSelected ? { color: readableTextOn(category.color) } : undefined}
                         >
                           {category.name}
                         </ThemedText>
@@ -246,30 +282,15 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
               <ThemedText type="small" themeColor="textSecondary">
                 Date
               </ThemedText>
-              <View style={[styles.stepper, { backgroundColor: theme.backgroundElement }]}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Previous day"
-                  onPress={() => setSpentOn(shiftDays(spentOn, -1))}
-                  hitSlop={8}
-                  style={styles.stepperButton}
-                >
-                  <ThemedText type="subtitle">-</ThemedText>
-                </Pressable>
-
-                <ThemedText type="smallBold">{formatDayLabel(spentOn, today)}</ThemedText>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Next day"
-                  disabled={spentOn >= today}
-                  onPress={() => setSpentOn(shiftDays(spentOn, 1))}
-                  hitSlop={8}
-                  style={[styles.stepperButton, spentOn >= today && styles.disabled]}
-                >
-                  <ThemedText type="subtitle">+</ThemedText>
-                </Pressable>
-              </View>
+              <Stepper
+                accessibilityLabel="Date"
+                valueLabel={formatDayLabel(spentOn, today)}
+                decrementLabel="Previous day"
+                incrementLabel="Next day"
+                onDecrement={() => setSpentOn(shiftDays(spentOn, -1))}
+                onIncrement={() => setSpentOn(shiftDays(spentOn, 1))}
+                canIncrement={spentOn < today}
+              />
             </View>
 
             <View style={styles.field}>
@@ -298,14 +319,14 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
                 onPress={() => void deleteExpense()}
                 style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
               >
-                <ThemedText type="smallBold" style={styles.deleteLabel}>
+                <ThemedText type="smallBold" style={{ color: theme.danger }}>
                   Delete expense
                 </ThemedText>
               </Pressable>
             ) : null}
 
             {error !== null ? (
-              <ThemedText type="small" style={styles.error}>
+              <ThemedText type="small" style={{ color: theme.danger }}>
                 {error}
               </ThemedText>
             ) : null}
@@ -321,19 +342,21 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Save expense"
+              accessibilityHint={validationHint ?? undefined}
               accessibilityState={{ disabled: !canSave }}
               disabled={!canSave}
               onPress={() => void save()}
               style={({ pressed }) => [
                 styles.saveButton,
+                { backgroundColor: theme.accent },
                 !canSave && styles.disabled,
                 pressed && styles.pressed,
               ]}
             >
               {isBusy ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={theme.onAccent} />
               ) : (
-                <ThemedText type="smallBold" style={styles.saveLabel}>
+                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
                   {isEditing ? 'Save changes' : 'Save'}
                 </ThemedText>
               )}
@@ -360,9 +383,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  title: {
+    flexShrink: 1,
   },
   form: {
     padding: 16,
@@ -388,20 +415,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 999,
   },
-  chipLabelSelected: {
-    color: '#FFFFFF',
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 14,
-    paddingHorizontal: 8,
-  },
-  stepperButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
   noteInput: {
     fontSize: 16,
     paddingHorizontal: 16,
@@ -412,12 +425,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: 'center',
-  },
-  deleteLabel: {
-    color: '#EF5350',
-  },
-  error: {
-    color: '#EF5350',
   },
   footer: {
     paddingHorizontal: 16,
@@ -430,13 +437,9 @@ const styles = StyleSheet.create({
   saveButton: {
     paddingVertical: 16,
     borderRadius: 14,
-    backgroundColor: '#208AEF',
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 56,
-  },
-  saveLabel: {
-    color: '#FFFFFF',
   },
   disabled: {
     opacity: 0.4,

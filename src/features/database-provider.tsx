@@ -1,7 +1,8 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
+import { ErrorState, LoadingState } from '@/components/screen-states';
 import { ThemedView } from '@/components/themed-view';
 import { openDatabase, type Database } from '@/data/database';
 
@@ -59,21 +60,30 @@ export function DatabaseProvider({ children, value }: DatabaseProviderProps) {
     };
   }, [value]);
 
+  const isSettled = database !== null || error !== null;
+
+  // Hidden on failure as well as success. A splash that never lifts would
+  // hide the error below, and look like a hung app instead of a broken one.
+  useEffect(() => {
+    if (isSettled) {
+      SplashScreen.hide();
+    }
+  }, [isSettled]);
+
   if (error !== null) {
     // Surfaced rather than swallowed: a failed migration must not look like an
     // empty expense list, which would read as data loss.
     return (
-      <ThemedView style={styles.centre}>
-        <ThemedText type="smallBold">The database could not be opened</ThemedText>
-        <ThemedText type="small">{error.message}</ThemedText>
+      <ThemedView style={styles.fill}>
+        <ErrorState title="The database could not be opened" error={error} />
       </ThemedView>
     );
   }
 
   if (database === null) {
     return (
-      <ThemedView style={styles.centre}>
-        <ActivityIndicator />
+      <ThemedView style={styles.fill}>
+        <LoadingState />
       </ThemedView>
     );
   }
@@ -82,11 +92,7 @@ export function DatabaseProvider({ children, value }: DatabaseProviderProps) {
 }
 
 const styles = StyleSheet.create({
-  centre: {
+  fill: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    padding: 24,
   },
 });

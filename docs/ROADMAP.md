@@ -127,12 +127,20 @@ by hand once with a calculator — this is where integer cents earns its keep.
 
 ## M6 — Make it feel like a real app
 
-- [ ] Dark mode
-- [ ] App icon and splash screen
-- [ ] Haptic feedback on save
-- [ ] Loading and error states everywhere
-- [ ] Dynamic Type honoured
-- [ ] One pass with VoiceOver on
+- [x] Dark mode: every colour is a theme token with tested contrast; checked
+      on the phone in both appearances
+- [x] App icon and splash screen: artwork installed and the config validates.
+      Expo Go always shows its own icon and launch screen, so neither has been
+      seen on the phone; that needs a standalone build
+- [x] Haptic feedback on save: confirmed on the phone
+- [x] Loading and error states everywhere: every load has a retry or a way
+      back, a failed load no longer reads as "no longer exists", and a failed
+      undo clears itself
+- [x] Dynamic Type honoured: display text capped at 1.5x, rows wrap; checked
+      on the phone
+- [x] One pass with VoiceOver on: named swatches, grouped rows, adjustable
+      steppers, announced undo; checked on the phone
+- [ ] A week as the only expense tracker, with a list of what annoys you
 
 **Verify:** use it as your only expense tracker for a full week without
 touching the code. Keep a list of what annoys you — that list is v2's PRD.
@@ -164,3 +172,11 @@ Writing them down is what lets you say no without losing them.
   only the creation order ever writes it.
 - A month switcher on the expense list itself. The list shows the current
   month only; browsing history happens on the summary screen.
+- Dark and tinted app icon variants (iOS 18 home screen modes). Only
+  visible in a standalone build, which v1 does not have.
+- `npm run doctor` fails: `expo-doctor` is not a devDependency, so only
+  `npx expo-doctor` works. Adding it is a dependency change. Its version
+  check also now reports three minor-version mismatches within SDK 58
+  (`expo`, `expo-router`, `react-native-screens`), not just patches.
+- The unused Android icon files in `assets/images`, left from the template.
+  The app is iOS only.

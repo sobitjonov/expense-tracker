@@ -12,11 +12,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ErrorState, LoadingState } from '@/components/screen-states';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import type { Category } from '@/data/types';
 import { useDatabase } from '@/features/database-provider';
 import { useTheme } from '@/hooks/use-theme';
+import { confirmSaved } from '@/lib/haptics';
 
 import { CATEGORY_PALETTE, DEFAULT_CATEGORY_COLOR } from './category-palette';
 
@@ -45,6 +47,9 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
 
   const [existing, setExisting] = useState<Category | null>(null);
   const [isLoading, setIsLoading] = useState(isEditing);
+  // Kept apart from save errors: a failed load must not be mistaken for the
+  // category having been deleted.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [usageCount, setUsageCount] = useState(0);
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(DEFAULT_CATEGORY_COLOR);
@@ -76,7 +81,7 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
       },
       (cause: unknown) => {
         if (!cancelled) {
-          setError(readableError(cause));
+          setLoadError(readableError(cause));
           setIsLoading(false);
         }
       }
@@ -92,12 +97,13 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
   const canSave = validationHint === null && !isBusy;
   const canDelete = isEditing && usageCount === 0;
 
-  async function run(action: () => Promise<void>): Promise<void> {
+  async function run(action: () => Promise<void>, onSuccess?: () => void): Promise<void> {
     setIsBusy(true);
     setError(null);
 
     try {
       await action();
+      onSuccess?.();
       router.back();
     } catch (cause) {
       setError(readableError(cause));
@@ -116,14 +122,28 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
       } else {
         await database.categories.update(categoryId, { name: trimmedName, color });
       }
-    });
+    }, confirmSaved);
   }
 
   if (isLoading) {
     return (
       <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.centre}>
-          <ActivityIndicator />
+        <SafeAreaView style={styles.safeArea}>
+          <LoadingState />
+        </SafeAreaView>
+      </ThemedView>
+    );
+  }
+
+  if (loadError !== null) {
+    return (
+      <ThemedView style={styles.container}>
+        <SafeAreaView style={styles.safeArea}>
+          <ErrorState
+            title="Could not open this category"
+            error={loadError}
+            action={{ label: 'Go back', onPress: () => router.back() }}
+          />
         </SafeAreaView>
       </ThemedView>
     );
@@ -152,7 +172,9 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.titleRow}>
-            <ThemedText type="subtitle">{isEditing ? 'Edit category' : 'New category'}</ThemedText>
+            <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
+              {isEditing ? 'Edit category' : 'New category'}
+            </ThemedText>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.back()}
@@ -190,18 +212,18 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
                 Colour
               </ThemedText>
               <View style={styles.swatches}>
-                {CATEGORY_PALETTE.map((option) => {
-                  const isSelected = option === color;
+                {CATEGORY_PALETTE.map((swatch) => {
+                  const isSelected = swatch.color === color;
                   return (
                     <Pressable
-                      key={option}
+                      key={swatch.color}
                       accessibilityRole="button"
-                      accessibilityLabel={`Colour ${option}`}
+                      accessibilityLabel={swatch.name}
                       accessibilityState={{ selected: isSelected }}
-                      onPress={() => setColor(option)}
+                      onPress={() => setColor(swatch.color)}
                       style={[
                         styles.swatch,
-                        { backgroundColor: option },
+                        { backgroundColor: swatch.color },
                         isSelected && { borderColor: theme.text, borderWidth: 3 },
                       ]}
                     />
@@ -246,7 +268,7 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
                     onPress={() => void run(() => database.categories.remove(existing.id))}
                     style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
                   >
-                    <ThemedText type="smallBold" style={styles.deleteLabel}>
+                    <ThemedText type="smallBold" style={{ color: theme.danger }}>
                       Delete category
                     </ThemedText>
                   </Pressable>
@@ -262,7 +284,7 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
             ) : null}
 
             {error !== null ? (
-              <ThemedText type="small" style={styles.error}>
+              <ThemedText type="small" style={{ color: theme.danger }}>
                 {error}
               </ThemedText>
             ) : null}
@@ -278,19 +300,21 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Save category"
+              accessibilityHint={validationHint ?? undefined}
               accessibilityState={{ disabled: !canSave }}
               disabled={!canSave}
               onPress={() => void save()}
               style={({ pressed }) => [
                 styles.saveButton,
+                { backgroundColor: theme.accent },
                 !canSave && styles.disabled,
                 pressed && styles.pressed,
               ]}
             >
               {isBusy ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={theme.onAccent} />
               ) : (
-                <ThemedText type="smallBold" style={styles.saveLabel}>
+                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
                   {isEditing ? 'Save changes' : 'Save'}
                 </ThemedText>
               )}
@@ -317,9 +341,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  title: {
+    flexShrink: 1,
   },
   form: {
     padding: 16,
@@ -354,14 +382,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
   },
-  deleteLabel: {
-    color: '#EF5350',
-  },
   note: {
     lineHeight: 20,
-  },
-  error: {
-    color: '#EF5350',
   },
   footer: {
     paddingHorizontal: 16,
@@ -374,13 +396,9 @@ const styles = StyleSheet.create({
   saveButton: {
     paddingVertical: 16,
     borderRadius: 14,
-    backgroundColor: '#208AEF',
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 56,
-  },
-  saveLabel: {
-    color: '#FFFFFF',
   },
   disabled: {
     opacity: 0.4,

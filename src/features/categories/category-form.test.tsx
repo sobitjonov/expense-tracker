@@ -2,10 +2,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 import { createTestDatabase, type TestDatabase } from '@/data/test-support';
 import { DatabaseProvider } from '@/features/database-provider';
+import { confirmSaved } from '@/lib/haptics';
 
 import { CategoryForm } from './category-form';
 
 const mockBack = jest.fn();
+
+jest.mock('@/lib/haptics', () => ({ confirmSaved: jest.fn() }));
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -17,11 +20,13 @@ let database: TestDatabase;
 
 beforeEach(async () => {
   mockBack.mockClear();
+  jest.mocked(confirmSaved).mockClear();
   database = await createTestDatabase();
   await database.categories.seedDefaults();
 });
 
 afterEach(async () => {
+  jest.restoreAllMocks();
   await database.close();
 });
 
@@ -55,7 +60,7 @@ describe('CategoryForm, creating', () => {
     await renderForm();
 
     await fireEvent.changeText(screen.getByLabelText('Category name'), '  Coffee  ');
-    await fireEvent.press(screen.getByLabelText('Colour #AB47BC'));
+    await fireEvent.press(screen.getByLabelText('Purple'));
     await fireEvent.press(screen.getByLabelText('Save category'));
 
     await waitFor(() => {
@@ -101,7 +106,7 @@ describe('CategoryForm, editing', () => {
 
     await renderForm(groceries.id);
     await fireEvent.changeText(await screen.findByLabelText('Category name'), 'Food shop');
-    await fireEvent.press(screen.getByLabelText('Colour #26A69A'));
+    await fireEvent.press(screen.getByLabelText('Teal'));
     await fireEvent.press(screen.getByLabelText('Save category'));
 
     await waitFor(() => {
@@ -200,5 +205,40 @@ describe('CategoryForm, archive and delete', () => {
     await renderForm(first.id);
 
     expect(await screen.findByLabelText('Unarchive category')).toBeTruthy();
+  });
+});
+
+describe('CategoryForm, feedback and failures', () => {
+  it('plays the success haptic on save', async () => {
+    await renderForm();
+    await fireEvent.changeText(screen.getByLabelText('Category name'), 'Coffee');
+    await fireEvent.press(screen.getByLabelText('Save category'));
+
+    await waitFor(() => {
+      expect(mockBack).toHaveBeenCalled();
+    });
+    expect(confirmSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays no haptic for archiving', async () => {
+    const groceries = await named('Groceries');
+
+    await renderForm(groceries?.id);
+    await fireEvent.press(await screen.findByLabelText('Archive category'));
+
+    await waitFor(() => {
+      expect(mockBack).toHaveBeenCalled();
+    });
+    expect(confirmSaved).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed load as an error, not as a deleted category', async () => {
+    const groceries = await named('Groceries');
+    jest.spyOn(database.categories, 'findById').mockRejectedValueOnce(new Error('database is locked'));
+
+    await renderForm(groceries?.id);
+
+    expect(await screen.findByText('Could not open this category')).toBeTruthy();
+    expect(screen.queryByText('That category no longer exists')).toBeNull();
   });
 });

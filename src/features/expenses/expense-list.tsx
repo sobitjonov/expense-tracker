@@ -1,10 +1,12 @@
 import { Link } from 'expo-router';
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ErrorState, LoadingState } from '@/components/screen-states';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import type { Category, Expense } from '@/data/types';
+import { UNKNOWN_CATEGORY_COLOR } from '@/features/categories/category-palette';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayLabel, formatMonthLabel, monthOf, todayIso } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
@@ -14,7 +16,7 @@ import { useMonthExpenses } from './use-month-expenses';
 export function ExpenseList() {
   const theme = useTheme();
   const month = monthOf(todayIso());
-  const { groups, categoriesById, isLoading, error } = useMonthExpenses(month);
+  const { groups, categoriesById, isLoading, error, retry } = useMonthExpenses(month);
 
   const sections = groups.map((group) => ({
     spentOn: group.spentOn,
@@ -27,7 +29,9 @@ export function ExpenseList() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <ThemedText type="subtitle">Expenses</ThemedText>
+            <ThemedText type="subtitle" accessibilityRole="header">
+              Expenses
+            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {formatMonthLabel(month)}
             </ThemedText>
@@ -61,16 +65,13 @@ export function ExpenseList() {
         </View>
 
         {error !== null ? (
-          <View style={styles.centre}>
-            <ThemedText type="smallBold">Could not load your expenses</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {error.message}
-            </ThemedText>
-          </View>
+          <ErrorState
+            title="Could not load your expenses"
+            error={error}
+            action={{ label: 'Try again', onPress: retry }}
+          />
         ) : isLoading ? (
-          <View style={styles.centre}>
-            <ActivityIndicator />
-          </View>
+          <LoadingState />
         ) : (
           <SectionList
             sections={sections}
@@ -79,7 +80,12 @@ export function ExpenseList() {
             stickySectionHeadersEnabled={false}
             ListEmptyComponent={<EmptyState />}
             renderSectionHeader={({ section }) => (
-              <View style={[styles.dayHeader, { borderBottomColor: theme.backgroundSelected }]}>
+              <View
+                accessible
+                accessibilityRole="header"
+                accessibilityLabel={`${formatDayLabel(section.spentOn)}, ${formatMoney(section.totalMinor)} total`}
+                style={[styles.dayHeader, { borderBottomColor: theme.backgroundSelected }]}
+              >
                 <ThemedText type="smallBold">{formatDayLabel(section.spentOn)}</ThemedText>
                 <ThemedText type="smallBold" themeColor="textSecondary">
                   {formatMoney(section.totalMinor)}
@@ -98,9 +104,13 @@ export function ExpenseList() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add an expense"
-            style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+            style={({ pressed }) => [
+              styles.addButton,
+              { backgroundColor: theme.accent },
+              pressed && styles.addButtonPressed,
+            ]}
           >
-            <ThemedText type="smallBold" style={styles.addButtonLabel}>
+            <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
               Add expense
             </ThemedText>
           </Pressable>
@@ -118,15 +128,17 @@ function ExpenseRow({
   readonly category: Category | undefined;
 }) {
   const name = category?.name ?? 'Uncategorised';
+  const spoken = [name, formatMoney(expense.amountMinor), expense.note].filter(Boolean).join(', ');
 
   return (
     <Link href={{ pathname: '/expense/[id]', params: { id: expense.id } }} asChild>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${name}, ${formatMoney(expense.amountMinor)}`}
+        accessibilityLabel={spoken}
+        accessibilityHint="Opens the expense to edit or delete"
         style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       >
-        <View style={[styles.dot, { backgroundColor: category?.color ?? '#78909C' }]} />
+        <View style={[styles.dot, { backgroundColor: category?.color ?? UNKNOWN_CATEGORY_COLOR }]} />
 
         <View style={styles.rowText}>
           <ThemedText type="default">{name}</ThemedText>
@@ -161,15 +173,21 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  // Wraps rather than overflowing: at the largest text sizes the title and
+  // the two header links no longer fit on one line.
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    columnGap: 12,
+    rowGap: 4,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
   },
   headerText: {
+    flexShrink: 1,
     gap: 2,
   },
   headerActions: {
@@ -225,13 +243,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingVertical: 16,
     borderRadius: 14,
-    backgroundColor: '#208AEF',
     alignItems: 'center',
   },
   addButtonPressed: {
     opacity: 0.8,
-  },
-  addButtonLabel: {
-    color: '#FFFFFF',
   },
 });

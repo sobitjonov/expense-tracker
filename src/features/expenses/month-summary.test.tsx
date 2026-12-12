@@ -29,6 +29,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  jest.restoreAllMocks();
   await database.close();
 });
 
@@ -53,7 +54,7 @@ describe('MonthSummary', () => {
     await renderSummary();
 
     expect(await screen.findByText(`Nothing logged in ${formatMonthLabel(thisMonth)}.`)).toBeTruthy();
-    expect(screen.getByLabelText('Total 0.00')).toBeTruthy();
+    expect(screen.getByLabelText('Total spent, 0.00')).toBeTruthy();
   });
 
   it('shows the month total and the breakdown, biggest first', async () => {
@@ -65,7 +66,7 @@ describe('MonthSummary', () => {
     await renderSummary();
 
     // 10.00 + 10.10 + 4.90 exactly, with no float drift.
-    expect(await screen.findByLabelText('Total 25.00')).toBeTruthy();
+    expect(await screen.findByLabelText('Total spent, 25.00')).toBeTruthy();
     expect(screen.getByText('20.10')).toBeTruthy();
     expect(screen.getByText('4.90')).toBeTruthy();
     expect(screen.getByText('80%')).toBeTruthy();
@@ -91,7 +92,7 @@ describe('MonthSummary', () => {
     await fireEvent.press(screen.getByLabelText('Previous month'));
 
     expect(await screen.findByText(formatMonthLabel(lastMonth))).toBeTruthy();
-    expect(await screen.findByLabelText('Total 7.77')).toBeTruthy();
+    expect(await screen.findByLabelText('Total spent, 7.77')).toBeTruthy();
   });
 
   it('can step forward again once it is behind the current month', async () => {
@@ -117,6 +118,46 @@ describe('MonthSummary', () => {
 
     expect(await screen.findByText('Groceries')).toBeTruthy();
     expect(screen.getByText('3.00')).toBeTruthy();
-    expect(screen.getByLabelText('Total 4.00')).toBeTruthy();
+    expect(screen.getByLabelText('Total spent, 4.00')).toBeTruthy();
+  });
+});
+
+describe('MonthSummary, states and VoiceOver', () => {
+  it('steps months as one adjustable control', async () => {
+    await renderSummary();
+
+    const switcher = await screen.findByRole('adjustable', { name: 'Month' });
+    expect(switcher.props.accessibilityValue).toEqual({ text: formatMonthLabel(thisMonth) });
+
+    await fireEvent(switcher, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+
+    expect(screen.getByRole('adjustable', { name: 'Month' }).props.accessibilityValue).toEqual({
+      text: formatMonthLabel(lastMonth),
+    });
+  });
+
+  it('reads each category bar as one sentence', async () => {
+    await database.expenses.create({
+      amountMinor: 2500,
+      categoryId: groceries.id,
+      spentOn: firstDayOfMonth(thisMonth),
+      note: null,
+    });
+
+    await renderSummary();
+
+    expect(await screen.findByLabelText('Groceries, 25.00, 100 percent')).toBeTruthy();
+  });
+
+  it('offers a retry when the summary fails to load', async () => {
+    jest.spyOn(database.expenses, 'listByMonth').mockRejectedValueOnce(new Error('database is locked'));
+
+    await renderSummary();
+
+    expect(await screen.findByText('Could not load the summary')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Try again'));
+
+    expect(await screen.findByLabelText('Total spent, 0.00')).toBeTruthy();
   });
 });
