@@ -48,6 +48,11 @@ words instead of pasting it.
 - **Dates spent are ISO date strings** (`'2026-11-05'`), no time, no timezone.
 - Functional components, hooks, named exports.
 - Co-locate tests as `*.test.ts` beside the file under test.
+- **`FlatList`/`SectionList` rows can be missing from a test render.** They
+  virtualise, `initialNumToRender` defaults to 10, section headers count as
+  cells, and a test viewport has no height to scroll. A row past that window
+  never mounts, so the assertion fails while the app is fine. Keep list tests
+  to a few items rather than raising `initialNumToRender` in app code.
 - **`@testing-library/react-native` v14 is async throughout.** `await render(...)`,
   `await fireEvent.press(...)`, `await fireEvent.changeText(...)` — all of them
   return Promises. Synchronous examples from older docs or from memory are

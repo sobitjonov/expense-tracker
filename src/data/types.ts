@@ -54,6 +54,15 @@ export interface CategoryRepository {
   create(input: NewCategory): Promise<Category>;
   update(id: string, patch: CategoryPatch): Promise<void>;
   setArchived(id: string, isArchived: boolean): Promise<void>;
+  /** How many expenses reference this category, archived or not. */
+  expenseCount(id: string): Promise<number>;
+  /**
+   * Deletes a category that nothing references.
+   *
+   * Throws `CategoryInUseError` when any expense uses it: deleting would
+   * either orphan that expense or silently change its history. Archive instead.
+   */
+  remove(id: string): Promise<void>;
   /** Inserts the default set if the table is empty. Returns how many were added. */
   seedDefaults(): Promise<number>;
 }

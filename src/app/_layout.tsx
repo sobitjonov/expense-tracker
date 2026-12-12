@@ -15,6 +15,9 @@ export default function RootLayout() {
             <Stack.Screen name="index" />
             <Stack.Screen name="add-expense" options={{ presentation: 'modal' }} />
             <Stack.Screen name="expense/[id]" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="categories" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="category/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="category/[id]" options={{ presentation: 'modal' }} />
           </Stack>
         </UndoProvider>
       </DatabaseProvider>

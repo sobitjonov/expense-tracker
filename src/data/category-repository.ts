@@ -20,6 +20,26 @@ const DEFAULT_CATEGORIES: readonly Omit<NewCategory, 'sortOrder'>[] = [
   { name: 'Other', color: '#78909C' },
 ];
 
+export class CategoryInUseError extends Error {
+  constructor(categoryId: string, count: number) {
+    super(
+      `Category ${categoryId} is used by ${count} expense(s) and cannot be deleted. Archive it instead.`
+    );
+    this.name = 'CategoryInUseError';
+  }
+}
+
+/**
+ * Archiving every category would leave the add-expense form with no choices
+ * and no way to record anything, so the last active one is pinned.
+ */
+export class LastActiveCategoryError extends Error {
+  constructor() {
+    super('At least one category must stay active.');
+    this.name = 'LastActiveCategoryError';
+  }
+}
+
 export function createCategoryRepository(
   db: SqlExecutor,
   options: RepositoryOptions = {}
@@ -29,6 +49,23 @@ export function createCategoryRepository(
   async function nextSortOrder(): Promise<number> {
     const row = await db.first('SELECT COALESCE(MAX(sort_order), -1) AS highest FROM categories');
     return row === null ? 0 : requireNumber(row, 'highest') + 1;
+  }
+
+  async function countExpenses(id: string): Promise<number> {
+    const row = await db.first('SELECT COUNT(*) AS total FROM expenses WHERE category_id = ?', [
+      id,
+    ]);
+    return row === null ? 0 : requireNumber(row, 'total');
+  }
+
+  async function countActive(): Promise<number> {
+    const row = await db.first('SELECT COUNT(*) AS total FROM categories WHERE is_archived = 0');
+    return row === null ? 0 : requireNumber(row, 'total');
+  }
+
+  async function isActive(id: string): Promise<boolean> {
+    const row = await db.first('SELECT is_archived FROM categories WHERE id = ?', [id]);
+    return row !== null && !requireBoolean(row, 'is_archived');
   }
 
   return {
@@ -80,7 +117,25 @@ export function createCategoryRepository(
       await db.run(`UPDATE categories SET ${clause} WHERE id = ?`, [...values, id]);
     },
 
+    async expenseCount(id: string): Promise<number> {
+      return countExpenses(id);
+    },
+
+    async remove(id: string): Promise<void> {
+      const used = await countExpenses(id);
+
+      if (used > 0) {
+        throw new CategoryInUseError(id, used);
+      }
+
+      await db.run('DELETE FROM categories WHERE id = ?', [id]);
+    },
+
     async setArchived(id: string, isArchived: boolean): Promise<void> {
+      if (isArchived && (await isActive(id)) && (await countActive()) <= 1) {
+        throw new LastActiveCategoryError();
+      }
+
       await db.run('UPDATE categories SET is_archived = ? WHERE id = ?', [isArchived ? 1 : 0, id]);
     },
 

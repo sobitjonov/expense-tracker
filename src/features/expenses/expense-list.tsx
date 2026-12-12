@@ -26,10 +26,24 @@ export function ExpenseList() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
-          <ThemedText type="subtitle">Expenses</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {formatMonthLabel(month)}
-          </ThemedText>
+          <View style={styles.headerText}>
+            <ThemedText type="subtitle">Expenses</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {formatMonthLabel(month)}
+            </ThemedText>
+          </View>
+
+          <Link href="/categories" asChild>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Manage categories"
+              hitSlop={12}
+            >
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                Categories
+              </ThemedText>
+            </Pressable>
+          </Link>
         </View>
 
         {error !== null ? (
@@ -134,9 +148,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
+  },
+  headerText: {
     gap: 2,
   },
   listContent: {

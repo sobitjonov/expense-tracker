@@ -92,7 +92,7 @@ Find out now whether that is true, while the flow is still cheap to redesign.
 - [x] Delete with undo (toast, not a confirmation dialog)
 - [x] Validation: no empty amount, no zero, no future date beyond today, with
       the reason shown rather than a dead Save button
-- [ ] Edit and delete on the phone; confirm undo restores the expense
+- [x] Edit and delete on the phone; confirm undo restores the expense
 
 **Verify:** edit and delete on the phone; undo restores the expense.
 
@@ -100,9 +100,12 @@ Find out now whether that is true, while the flow is still cheap to redesign.
 
 ## M4 — Categories
 
-- [ ] Category management screen: list, add, rename, recolour, archive
-- [ ] Archived categories hidden from the picker but preserved on old expenses
-- [ ] Deleting is forbidden where expenses reference the category — archive instead
+- [x] Category management screen: list, add, rename, recolour, archive
+- [x] Archived categories hidden from the picker but preserved on old expenses
+- [x] Deleting is forbidden where expenses reference the category — archive instead
+- [x] Archiving the last active category is refused, since the add form would
+      otherwise have no choices and nothing could be recorded
+- [x] Archive a used category on the phone; confirm old expenses still show it
 
 **Verify:** archive a used category; old expenses still display it correctly.
 
@@ -152,3 +155,7 @@ Writing them down is what lets you say no without losing them.
 - Swipe-to-delete on the list row, so deleting does not require opening
   the edit screen first.
 - Patch-level dependency updates within SDK 58 (`npx expo install --check`).
+- Category icons. The `icon` column exists in the schema and is always
+  NULL; nothing in the UI sets or shows it.
+- Reordering categories by drag. `sort_order` exists and is respected, but
+  only the creation order ever writes it.
