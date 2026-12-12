@@ -1,13 +1,17 @@
-import { Link, router } from 'expo-router';
-import { Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button, TextButton } from '@/components/button';
+import { CategoryTile } from '@/components/category-tile';
+import { cellPosition, GroupedCell, ListRow, SectionHeader } from '@/components/grouped';
 import { ErrorState, LoadingState } from '@/components/screen-states';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { SheetHeader } from '@/components/sheet-header';
+import { Layout, Spacing } from '@/constants/theme';
 import type { Category } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
 
+import { categorySymbol } from './category-icons';
 import { useCategories } from './use-categories';
 
 export function CategoryList() {
@@ -23,18 +27,12 @@ export function CategoryList() {
   ];
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.titleRow}>
-          <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
-            Categories
-          </ThemedText>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              Done
-            </ThemedText>
-          </Pressable>
-        </View>
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={styles.flex} edges={['top', 'left', 'right']}>
+        <SheetHeader
+          title="Categories"
+          trailing={<TextButton label="Done" emphasized onPress={() => router.back()} />}
+        />
 
         {error !== null ? (
           <ErrorState
@@ -50,107 +48,57 @@ export function CategoryList() {
             keyExtractor={(category) => category.id}
             contentContainerStyle={styles.listContent}
             stickySectionHeadersEnabled={false}
-            renderSectionHeader={({ section }) => (
-              <ThemedText
-                type="smallBold"
-                themeColor="textSecondary"
-                accessibilityRole="header"
-                style={styles.sectionHeader}
+            renderSectionHeader={({ section }) => <SectionHeader title={section.title} />}
+            renderItem={({ item, index, section }) => (
+              <GroupedCell
+                position={cellPosition(index, section.data.length)}
+                separatorInset={Layout.separatorInsetWithTile}
               >
-                {section.title}
-              </ThemedText>
+                <CategoryRow category={item} />
+              </GroupedCell>
             )}
-            renderItem={({ item }) => <CategoryRow category={item} />}
-            SectionSeparatorComponent={() => <View style={styles.sectionGap} />}
           />
         )}
       </SafeAreaView>
 
-      <SafeAreaView edges={['bottom', 'left', 'right']}>
-        <Link href="/category/new" asChild>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add a category"
-            style={({ pressed }) => [
-              styles.addButton,
-              { backgroundColor: theme.backgroundElement },
-              pressed && styles.pressed,
-            ]}
-          >
-            <ThemedText type="smallBold">Add category</ThemedText>
-          </Pressable>
-        </Link>
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={[styles.bottomBar, { backgroundColor: theme.bar, borderTopColor: theme.separator }]}
+      >
+        <Button
+          label="Add category"
+          icon="plus"
+          accessibilityLabel="Add a category"
+          onPress={() => router.push('/category/new')}
+        />
       </SafeAreaView>
-    </ThemedView>
+    </View>
   );
 }
 
 function CategoryRow({ category }: { readonly category: Category }) {
   return (
-    <Link href={{ pathname: '/category/[id]', params: { id: category.id } }} asChild>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Edit ${category.name}`}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      >
-        <View style={[styles.dot, { backgroundColor: category.color }]} />
-        <ThemedText type="default" style={styles.rowName}>
-          {category.name}
-        </ThemedText>
-      </Pressable>
-    </Link>
+    <ListRow
+      onPress={() => router.push({ pathname: '/category/[id]', params: { id: category.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`Edit ${category.name}`}
+      leading={<CategoryTile color={category.color} symbol={categorySymbol(category.icon)} />}
+      title={category.name}
+      chevron
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
-  },
-  title: {
-    flexShrink: 1,
-  },
+  flex: { flex: 1 },
   listContent: {
     flexGrow: 1,
-    paddingBottom: 16,
+    paddingBottom: Spacing.xl,
   },
-  sectionHeader: {
-    paddingHorizontal: 16,
-    paddingBottom: 4,
-  },
-  sectionGap: {
-    height: 12,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  rowName: {
-    flex: 1,
-  },
-  addButton: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  pressed: {
-    opacity: 0.6,
+  bottomBar: {
+    paddingHorizontal: Layout.inset,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

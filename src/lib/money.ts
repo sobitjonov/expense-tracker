@@ -89,3 +89,19 @@ function assertInteger(minor: number): void {
     throw new InvalidAmountError(minor);
   }
 }
+
+/**
+ * The one currency the app records in. The PRD rules out multiple currencies
+ * for v1; which one is still an open question there, so it lives here, once,
+ * rather than in every label.
+ */
+export const CURRENCY_SYMBOL = '$';
+
+/** An amount as people read it: "$1,234.50", "-$0.05". */
+export function formatCurrency(minor: number): string {
+  const digits = formatMoney(minor);
+
+  return digits.startsWith('-')
+    ? `-${CURRENCY_SYMBOL}${digits.slice(1)}`
+    : `${CURRENCY_SYMBOL}${digits}`;
+}

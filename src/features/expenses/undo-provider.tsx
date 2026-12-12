@@ -107,7 +107,7 @@ export function UndoProvider({ children }: { readonly children: ReactNode }) {
       {pending !== null ? (
         <View style={styles.toast} pointerEvents="box-none">
           <View style={[styles.pill, { backgroundColor: theme.toast }]}>
-            <ThemedText type="small" style={[styles.label, { color: theme.onToast }]}>
+            <ThemedText type="subheadline" style={[styles.label, { color: theme.onToast }]}>
               Expense deleted
             </ThemedText>
             <Pressable
@@ -116,7 +116,7 @@ export function UndoProvider({ children }: { readonly children: ReactNode }) {
               hitSlop={10}
               onPress={() => void undo(pending)}
             >
-              <ThemedText type="smallBold" style={{ color: theme.toastAction }}>
+              <ThemedText type="subheadlineEmphasized" style={{ color: theme.toastAction }}>
                 Undo
               </ThemedText>
             </Pressable>
@@ -127,7 +127,7 @@ export function UndoProvider({ children }: { readonly children: ReactNode }) {
       {failure !== null ? (
         <View style={styles.toast} pointerEvents="box-none">
           <View style={[styles.pill, { backgroundColor: theme.toast }]}>
-            <ThemedText type="small" style={[styles.label, { color: theme.onToast }]}>
+            <ThemedText type="subheadline" style={[styles.label, { color: theme.onToast }]}>
               Could not undo: {failure}
             </ThemedText>
           </View>

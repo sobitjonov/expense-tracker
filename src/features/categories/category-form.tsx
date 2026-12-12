@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,14 +11,19 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button, TextButton } from '@/components/button';
+import { CategoryTile } from '@/components/category-tile';
+import { GroupedSection, ListRow } from '@/components/grouped';
 import { ErrorState, LoadingState } from '@/components/screen-states';
+import { SheetHeader } from '@/components/sheet-header';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Layout, Spacing, Typography } from '@/constants/theme';
 import type { Category } from '@/data/types';
 import { useDatabase } from '@/features/database-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmSaved } from '@/lib/haptics';
 
+import { categorySymbol } from './category-icons';
 import { CATEGORY_PALETTE, DEFAULT_CATEGORY_COLOR } from './category-palette';
 
 export interface CategoryFormProps {
@@ -40,7 +44,6 @@ function readableError(cause: unknown): string {
 }
 
 export function CategoryForm({ categoryId }: CategoryFormProps) {
-  const theme = useTheme();
   const database = useDatabase();
 
   const isEditing = categoryId !== undefined;
@@ -127,283 +130,249 @@ export function CategoryForm({ categoryId }: CategoryFormProps) {
 
   if (isLoading) {
     return (
-      <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
-          <LoadingState />
-        </SafeAreaView>
-      </ThemedView>
+      <Sheet>
+        <LoadingState />
+      </Sheet>
     );
   }
 
   if (loadError !== null) {
     return (
-      <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
-          <ErrorState
-            title="Could not open this category"
-            error={loadError}
-            action={{ label: 'Go back', onPress: () => router.back() }}
-          />
-        </SafeAreaView>
-      </ThemedView>
+      <Sheet>
+        <ErrorState
+          title="Could not open this category"
+          error={loadError}
+          action={{ label: 'Go back', onPress: () => router.back() }}
+        />
+      </Sheet>
     );
   }
 
   if (isEditing && existing === null) {
     return (
-      <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.centre}>
-          <ThemedText type="smallBold">That category no longer exists</ThemedText>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              Go back
-            </ThemedText>
-          </Pressable>
-        </SafeAreaView>
-      </ThemedView>
+      <Sheet>
+        <ErrorState
+          title="That category no longer exists"
+          error="It may have been deleted."
+          action={{ label: 'Go back', onPress: () => router.back() }}
+        />
+      </Sheet>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.titleRow}>
-            <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
-              {isEditing ? 'Edit category' : 'New category'}
-            </ThemedText>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              hitSlop={12}
-              disabled={isBusy}
-            >
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                Cancel
-              </ThemedText>
-            </Pressable>
+    <Sheet>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <SheetHeader
+          title={isEditing ? 'Edit category' : 'New category'}
+          leading={<TextButton label="Cancel" onPress={() => router.back()} disabled={isBusy} />}
+        />
+
+        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          {/* A live preview of the tile, as every list will show it. */}
+          <View style={styles.preview} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <CategoryTile color={color} symbol={categorySymbol(existing?.icon ?? null)} size={64} />
           </View>
 
-          <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Name
-              </ThemedText>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Groceries"
-                placeholderTextColor={theme.textSecondary}
-                autoFocus={!isEditing}
-                autoCapitalize="sentences"
-                accessibilityLabel="Category name"
-                style={[
-                  styles.nameInput,
-                  { color: theme.text, backgroundColor: theme.backgroundElement },
-                ]}
-              />
-            </View>
+          <GroupedSection title="Name">
+            <NameField value={name} onChange={setName} autoFocus={!isEditing} />
+          </GroupedSection>
 
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Colour
-              </ThemedText>
-              <View style={styles.swatches}>
-                {CATEGORY_PALETTE.map((swatch) => {
-                  const isSelected = swatch.color === color;
-                  return (
-                    <Pressable
-                      key={swatch.color}
-                      accessibilityRole="button"
-                      accessibilityLabel={swatch.name}
-                      accessibilityState={{ selected: isSelected }}
-                      onPress={() => setColor(swatch.color)}
-                      style={[
-                        styles.swatch,
-                        { backgroundColor: swatch.color },
-                        isSelected && { borderColor: theme.text, borderWidth: 3 },
-                      ]}
-                    />
-                  );
-                })}
-              </View>
+          <GroupedSection title="Colour">
+            <View style={styles.swatches}>
+              {CATEGORY_PALETTE.map((swatch) => (
+                <Swatch
+                  key={swatch.color}
+                  color={swatch.color}
+                  name={swatch.name}
+                  isSelected={swatch.color === color}
+                  onPress={() => setColor(swatch.color)}
+                />
+              ))}
             </View>
+          </GroupedSection>
 
-            {isEditing && existing !== null ? (
-              <View style={styles.field}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {usageCount === 0
+          {isEditing && existing !== null ? (
+            <View>
+              <GroupedSection
+                footer={
+                  usageCount === 0
                     ? 'Not used by any expense yet'
-                    : `Used by ${usageCount} expense${usageCount === 1 ? '' : 's'}`}
-                </ThemedText>
-
-                <Pressable
+                    : `Used by ${usageCount} expense${usageCount === 1 ? '' : 's'}`
+                }
+              >
+                <ListRow
                   accessibilityRole="button"
                   accessibilityLabel={existing.isArchived ? 'Unarchive category' : 'Archive category'}
                   disabled={isBusy}
                   onPress={() =>
-                    void run(() =>
-                      database.categories.setArchived(existing.id, !existing.isArchived)
-                    )
+                    void run(() => database.categories.setArchived(existing.id, !existing.isArchived))
                   }
-                  style={({ pressed }) => [
-                    styles.secondaryButton,
-                    { backgroundColor: theme.backgroundElement },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText type="smallBold">
-                    {existing.isArchived ? 'Unarchive' : 'Archive'}
-                  </ThemedText>
-                </Pressable>
-
+                  title={existing.isArchived ? 'Unarchive' : 'Archive'}
+                  titleColor="tint"
+                />
                 {canDelete ? (
-                  <Pressable
+                  <ListRow
                     accessibilityRole="button"
                     accessibilityLabel="Delete category"
                     disabled={isBusy}
                     onPress={() => void run(() => database.categories.remove(existing.id))}
-                    style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-                  >
-                    <ThemedText type="smallBold" style={{ color: theme.danger }}>
-                      Delete category
-                    </ThemedText>
-                  </Pressable>
-                ) : (
-                  // Deleting would orphan those expenses or rewrite their
-                  // history, so archiving is the only option offered.
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-                    Categories in use cannot be deleted. Archive it instead: it disappears from the
-                    picker, and past expenses keep showing it.
-                  </ThemedText>
-                )}
-              </View>
-            ) : null}
-
-            {error !== null ? (
-              <ThemedText type="small" style={{ color: theme.danger }}>
-                {error}
-              </ThemedText>
-            ) : null}
-          </ScrollView>
-
-          <View style={styles.footer}>
-            {validationHint !== null ? (
-              <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-                {validationHint}
-              </ThemedText>
-            ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Save category"
-              accessibilityHint={validationHint ?? undefined}
-              accessibilityState={{ disabled: !canSave }}
-              disabled={!canSave}
-              onPress={() => void save()}
-              style={({ pressed }) => [
-                styles.saveButton,
-                { backgroundColor: theme.accent },
-                !canSave && styles.disabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              {isBusy ? (
-                <ActivityIndicator color={theme.onAccent} />
-              ) : (
-                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-                  {isEditing ? 'Save changes' : 'Save'}
+                    title="Delete category"
+                    titleColor="danger"
+                  />
+                ) : null}
+              </GroupedSection>
+              {canDelete ? null : (
+                // Deleting would orphan those expenses or rewrite their
+                // history, so archiving is the only option offered.
+                <ThemedText type="footnote" themeColor="textSecondary" style={styles.note}>
+                  Categories in use cannot be deleted. Archive it instead: it disappears from the
+                  picker, and past expenses keep showing it.
                 </ThemedText>
               )}
-            </Pressable>
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ThemedView>
+            </View>
+          ) : null}
+
+          {error !== null ? (
+            <ThemedText type="footnote" themeColor="danger" style={styles.inset}>
+              {error}
+            </ThemedText>
+          ) : null}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          {validationHint !== null ? (
+            <ThemedText type="footnote" themeColor="textSecondary" style={styles.hint}>
+              {validationHint}
+            </ThemedText>
+          ) : null}
+
+          <Button
+            label={isEditing ? 'Save changes' : 'Save'}
+            accessibilityLabel="Save category"
+            accessibilityHint={validationHint ?? undefined}
+            disabled={!canSave}
+            busy={isBusy}
+            onPress={() => void save()}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </Sheet>
   );
 }
 
+function Sheet({ children }: { readonly children: ReactNode }) {
+  const theme = useTheme();
+
+  return (
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={styles.flex}>{children}</SafeAreaView>
+    </View>
+  );
+}
+
+function NameField({
+  value,
+  onChange,
+  autoFocus,
+}: {
+  readonly value: string;
+  readonly onChange: (text: string) => void;
+  readonly autoFocus: boolean;
+}) {
+  const theme = useTheme();
+
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChange}
+      placeholder="Groceries"
+      placeholderTextColor={theme.textSecondary}
+      autoFocus={autoFocus}
+      autoCapitalize="sentences"
+      accessibilityLabel="Category name"
+      style={[styles.nameInput, { color: theme.text }]}
+    />
+  );
+}
+
+function Swatch({
+  color,
+  name,
+  isSelected,
+  onPress,
+}: {
+  readonly color: string;
+  readonly name: string;
+  readonly isSelected: boolean;
+  readonly onPress: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityState={{ selected: isSelected }}
+      onPress={onPress}
+      style={[styles.swatchRing, { borderColor: isSelected ? theme.text : 'transparent' }]}
+    >
+      <View style={[styles.swatch, { backgroundColor: color }]} />
+    </Pressable>
+  );
+}
+
+const SWATCH = 36;
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
   flex: { flex: 1 },
-  centre: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 24,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  title: {
-    flexShrink: 1,
-  },
   form: {
-    padding: 16,
-    gap: 24,
+    paddingBottom: Spacing.xl,
   },
-  field: {
-    gap: 10,
+  inset: {
+    paddingHorizontal: Layout.inset,
+    paddingTop: Spacing.md,
+  },
+  preview: {
+    alignItems: 'center',
+    paddingTop: Spacing.sm,
   },
   nameInput: {
-    fontSize: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 14,
+    ...Typography.body,
+    minHeight: Layout.minTouch + Spacing.xs,
+    paddingHorizontal: Spacing.lg,
   },
   swatches: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: Spacing.sm,
+    padding: Spacing.md,
+  },
+  // The ring sits outside the swatch, so selection never shrinks the colour.
+  swatchRing: {
+    width: SWATCH + Spacing.sm,
+    height: SWATCH + Spacing.sm,
+    borderRadius: (SWATCH + Spacing.sm) / 2,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   swatch: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-  },
-  secondaryButton: {
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  deleteButton: {
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
+    width: SWATCH,
+    height: SWATCH,
+    borderRadius: SWATCH / 2,
   },
   note: {
-    lineHeight: 20,
+    paddingHorizontal: Layout.inset + Spacing.lg,
+    paddingTop: Spacing.xs,
   },
   footer: {
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    gap: 8,
+    paddingHorizontal: Layout.inset,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    gap: Spacing.sm,
   },
   hint: {
     textAlign: 'center',
-  },
-  saveButton: {
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 56,
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-  pressed: {
-    opacity: 0.8,
   },
 });

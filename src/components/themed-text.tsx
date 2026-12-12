@@ -1,66 +1,54 @@
-import { StyleSheet, Text, type TextProps } from 'react-native';
+import { Text, type TextProps } from 'react-native';
 
-import type { ThemeColor } from '@/constants/theme';
+import { Typography, type TextVariant, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'subtitle' | 'small' | 'smallBold';
+  type?: TextVariant;
   themeColor?: ThemeColor;
+  /**
+   * Fixed-width digits, so amounts stacked in a column line up. Every amount
+   * of money gets this; prose does not, where it looks spaced out.
+   */
+  numeric?: boolean;
 };
 
 /**
  * How far Dynamic Type may enlarge display text.
  *
  * Body text scales without limit, which is the point of Dynamic Type. Display
- * text starts at 32-48pt; at the largest accessibility sizes it would grow
+ * text starts at 34-56pt; at the largest accessibility sizes it would grow
  * past 140pt and push the content it labels off the screen. iOS caps its own
  * large titles for the same reason.
  */
 export const DISPLAY_MAX_FONT_SCALE = 1.5;
 
+const DISPLAY_VARIANTS: ReadonlySet<TextVariant> = new Set(['display', 'amountEntry', 'largeTitle']);
+
 export function ThemedText({
   style,
-  type = 'default',
+  type = 'body',
   themeColor,
+  numeric = false,
   maxFontSizeMultiplier,
   ...rest
 }: ThemedTextProps) {
   const theme = useTheme();
-  const isDisplay = type === 'title' || type === 'subtitle';
 
   return (
     <Text
-      maxFontSizeMultiplier={maxFontSizeMultiplier ?? (isDisplay ? DISPLAY_MAX_FONT_SCALE : undefined)}
-      style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]}
+      maxFontSizeMultiplier={
+        maxFontSizeMultiplier ?? (DISPLAY_VARIANTS.has(type) ? DISPLAY_MAX_FONT_SCALE : undefined)
+      }
+      style={[
+        { color: theme[themeColor ?? 'text'] },
+        Typography[type],
+        numeric && NUMERIC,
+        style,
+      ]}
       {...rest}
     />
   );
 }
 
-const styles = StyleSheet.create({
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 500,
-  },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 700,
-  },
-  default: {
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: 500,
-  },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
-  subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
-  },
-});
+const NUMERIC = { fontVariant: ['tabular-nums'] } as const;

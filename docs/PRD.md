@@ -63,5 +63,10 @@ Deferred deliberately. Each is a real feature; none is needed to answer
 
 ## Open questions
 
-Nothing blocking. Record new ones here as they come up rather than deciding them
-silently mid-build.
+Record new ones here as they come up rather than deciding them silently
+mid-build.
+
+- **Which currency?** v1 records one currency (multiple are out of scope), but
+  which one was never stated. Amounts show `CURRENCY_SYMBOL` from
+  `src/lib/money.ts`, set to `$` as a placeholder since M7. Answering this is a
+  one-line change.

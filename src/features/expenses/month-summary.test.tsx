@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { Category } from '@/data/types';
 import { createTestDatabase, type TestDatabase } from '@/data/test-support';
 import { DatabaseProvider } from '@/features/database-provider';
+import { CURRENCY_SYMBOL } from '@/lib/money';
 import { currentMonth, firstDayOfMonth, formatMonthLabel, shiftMonths } from '@/lib/dates';
 
 import { MonthSummary } from './month-summary';
@@ -54,7 +55,7 @@ describe('MonthSummary', () => {
     await renderSummary();
 
     expect(await screen.findByText(`Nothing logged in ${formatMonthLabel(thisMonth)}.`)).toBeTruthy();
-    expect(screen.getByLabelText('Total spent, 0.00')).toBeTruthy();
+    expect(screen.getByLabelText(`Total spent, ${CURRENCY_SYMBOL}0.00`)).toBeTruthy();
   });
 
   it('shows the month total and the breakdown, biggest first', async () => {
@@ -66,9 +67,9 @@ describe('MonthSummary', () => {
     await renderSummary();
 
     // 10.00 + 10.10 + 4.90 exactly, with no float drift.
-    expect(await screen.findByLabelText('Total spent, 25.00')).toBeTruthy();
-    expect(screen.getByText('20.10')).toBeTruthy();
-    expect(screen.getByText('4.90')).toBeTruthy();
+    expect(await screen.findByLabelText(`Total spent, ${CURRENCY_SYMBOL}25.00`)).toBeTruthy();
+    expect(screen.getByText(`${CURRENCY_SYMBOL}20.10`)).toBeTruthy();
+    expect(screen.getByText(`${CURRENCY_SYMBOL}4.90`)).toBeTruthy();
     expect(screen.getByText('80%')).toBeTruthy();
     expect(screen.getByText('20%')).toBeTruthy();
   });
@@ -92,7 +93,7 @@ describe('MonthSummary', () => {
     await fireEvent.press(screen.getByLabelText('Previous month'));
 
     expect(await screen.findByText(formatMonthLabel(lastMonth))).toBeTruthy();
-    expect(await screen.findByLabelText('Total spent, 7.77')).toBeTruthy();
+    expect(await screen.findByLabelText(`Total spent, ${CURRENCY_SYMBOL}7.77`)).toBeTruthy();
   });
 
   it('can step forward again once it is behind the current month', async () => {
@@ -117,8 +118,8 @@ describe('MonthSummary', () => {
     await renderSummary();
 
     expect(await screen.findByText('Groceries')).toBeTruthy();
-    expect(screen.getByText('3.00')).toBeTruthy();
-    expect(screen.getByLabelText('Total spent, 4.00')).toBeTruthy();
+    expect(screen.getByText(`${CURRENCY_SYMBOL}3.00`)).toBeTruthy();
+    expect(screen.getByLabelText(`Total spent, ${CURRENCY_SYMBOL}4.00`)).toBeTruthy();
   });
 });
 
@@ -146,7 +147,7 @@ describe('MonthSummary, states and VoiceOver', () => {
 
     await renderSummary();
 
-    expect(await screen.findByLabelText('Groceries, 25.00, 100 percent')).toBeTruthy();
+    expect(await screen.findByLabelText(`Groceries, ${CURRENCY_SYMBOL}25.00, 100 percent`)).toBeTruthy();
   });
 
   it('offers a retry when the summary fails to load', async () => {
@@ -158,6 +159,6 @@ describe('MonthSummary, states and VoiceOver', () => {
 
     await fireEvent.press(screen.getByText('Try again'));
 
-    expect(await screen.findByLabelText('Total spent, 0.00')).toBeTruthy();
+    expect(await screen.findByLabelText(`Total spent, ${CURRENCY_SYMBOL}0.00`)).toBeTruthy();
   });
 });

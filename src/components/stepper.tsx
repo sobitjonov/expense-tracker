@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 
+import { IconButton } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
 
 export interface StepperProps {
   /** What is being stepped, for VoiceOver: "Date", "Month". */
@@ -12,10 +12,12 @@ export interface StepperProps {
   readonly onDecrement: () => void;
   readonly onIncrement: () => void;
   readonly canIncrement?: boolean;
+  /** Wide enough for the longest value, so the chevrons do not jump as it changes. */
+  readonly valueWidth?: number;
 }
 
 /**
- * A value with - and + either side.
+ * A value between back and forward chevrons.
  *
  * To VoiceOver the whole control is a single adjustable element: swipe up or
  * down to change it, the value read back each time. That is how iOS presents
@@ -31,9 +33,8 @@ export function Stepper({
   onDecrement,
   onIncrement,
   canIncrement = true,
+  valueWidth = 96,
 }: StepperProps) {
-  const theme = useTheme();
-
   function onAccessibilityAction(event: AccessibilityActionEvent): void {
     if (event.nativeEvent.actionName === 'decrement') {
       onDecrement();
@@ -50,32 +51,19 @@ export function Stepper({
       accessibilityValue={{ text: valueLabel }}
       accessibilityActions={[{ name: 'decrement' }, { name: 'increment' }]}
       onAccessibilityAction={onAccessibilityAction}
-      style={[styles.stepper, { backgroundColor: theme.backgroundElement }]}
+      style={styles.stepper}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={decrementLabel}
-        onPress={onDecrement}
-        hitSlop={8}
-        style={styles.button}
-      >
-        <ThemedText type="subtitle">-</ThemedText>
-      </Pressable>
-
-      <ThemedText type="smallBold" style={styles.value}>
+      <IconButton icon="chevron.left" size={18} accessibilityLabel={decrementLabel} onPress={onDecrement} />
+      <ThemedText type="headline" style={[styles.value, { minWidth: valueWidth }]}>
         {valueLabel}
       </ThemedText>
-
-      <Pressable
-        accessibilityRole="button"
+      <IconButton
+        icon="chevron.right"
+        size={18}
         accessibilityLabel={incrementLabel}
         disabled={!canIncrement}
         onPress={onIncrement}
-        hitSlop={8}
-        style={[styles.button, !canIncrement && styles.disabled]}
-      >
-        <ThemedText type="subtitle">+</ThemedText>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -84,19 +72,9 @@ const styles = StyleSheet.create({
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 14,
-    paddingHorizontal: 8,
-  },
-  button: {
-    paddingHorizontal: 20,
-    paddingVertical: 8,
   },
   value: {
     flexShrink: 1,
     textAlign: 'center',
-  },
-  disabled: {
-    opacity: 0.3,
   },
 });

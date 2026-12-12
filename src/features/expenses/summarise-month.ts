@@ -5,6 +5,8 @@ export interface CategorySummary {
   readonly categoryId: string;
   readonly name: string;
   readonly color: string;
+  /** The category's icon key, null where it has none. */
+  readonly icon: string | null;
   readonly totalMinor: number;
   /** Share of the month total, 0 to 1, for the bar width. */
   readonly share: number;
@@ -48,6 +50,7 @@ export function summariseMonth(
         categoryId,
         name: category?.name ?? UNKNOWN_NAME,
         color: category?.color ?? UNKNOWN_CATEGORY_COLOR,
+        icon: category?.icon ?? null,
         totalMinor: categoryTotal,
         // Guarded because a month with no expenses has a zero total, and the
         // bars would otherwise be NaN wide.

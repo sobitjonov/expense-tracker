@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
 
 export function LoadingState() {
   return (
@@ -25,29 +26,35 @@ export interface ErrorStateProps {
  * ever surfaces for diagnosis.
  */
 export function ErrorState({ title, error, action }: ErrorStateProps) {
-  const theme = useTheme();
-
   return (
     <View style={styles.centre}>
-      <ThemedText type="smallBold" style={styles.text}>
+      <ThemedText type="headline" style={styles.text}>
         {title}
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.text}>
+      <ThemedText type="subheadline" themeColor="textSecondary" style={styles.text}>
         {typeof error === 'string' ? error : error.message}
       </ThemedText>
 
       {action !== undefined ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={action.onPress}
-          style={({ pressed }) => [
-            styles.action,
-            { backgroundColor: theme.backgroundElement },
-            pressed && styles.pressed,
-          ]}
-        >
-          <ThemedText type="smallBold">{action.label}</ThemedText>
-        </Pressable>
+        <View style={styles.action}>
+          <Button variant="secondary" label={action.label} onPress={action.onPress} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A quiet message where a list has nothing in it yet. */
+export function EmptyState({ title, hint }: { readonly title: string; readonly hint?: string }) {
+  return (
+    <View style={styles.empty}>
+      <ThemedText type="headline" style={styles.text}>
+        {title}
+      </ThemedText>
+      {hint !== undefined ? (
+        <ThemedText type="subheadline" themeColor="textSecondary" style={styles.text}>
+          {hint}
+        </ThemedText>
       ) : null}
     </View>
   );
@@ -58,19 +65,20 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 24,
+    gap: Spacing.sm,
+    padding: Spacing.xxl,
+  },
+  empty: {
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.xxl,
+    paddingVertical: Spacing.xxxl,
   },
   text: {
     textAlign: 'center',
   },
   action: {
-    marginTop: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
-  pressed: {
-    opacity: 0.6,
+    marginTop: Spacing.sm,
+    minWidth: 160,
   },
 });

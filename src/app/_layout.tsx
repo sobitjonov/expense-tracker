@@ -22,7 +22,7 @@ const navigationThemes = {
       background: Colors.light.background,
       card: Colors.light.background,
       text: Colors.light.text,
-      border: Colors.light.backgroundSelected,
+      border: Colors.light.separator,
     },
   },
   dark: {
@@ -33,7 +33,7 @@ const navigationThemes = {
       background: Colors.dark.background,
       card: Colors.dark.background,
       text: Colors.dark.text,
-      border: Colors.dark.backgroundSelected,
+      border: Colors.dark.separator,
     },
   },
 };

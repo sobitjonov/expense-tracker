@@ -48,17 +48,26 @@ describe('readableTextOn', () => {
 });
 
 describe('theme contrast', () => {
-  it.each(['light', 'dark'] as const)('%s text pairs meet WCAG AA', (scheme) => {
-    const theme = Colors[scheme];
+  const pairs = [
+    ['text', 'background'],
+    ['text', 'surface'],
+    ['textSecondary', 'background'],
+    ['textSecondary', 'surface'],
+    ['tint', 'background'],
+    ['tint', 'surface'],
+    ['danger', 'background'],
+    ['danger', 'surface'],
+    ['onAccent', 'accent'],
+    ['onToast', 'toast'],
+    ['toastAction', 'toast'],
+  ] as const;
 
-    expect(contrastRatio(theme.text, theme.background)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
-    expect(contrastRatio(theme.textSecondary, theme.background)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
-    expect(contrastRatio(theme.textSecondary, theme.backgroundElement)).toBeGreaterThanOrEqual(
-      AA_NORMAL_TEXT
-    );
-    expect(contrastRatio(theme.onAccent, theme.accent)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
-    expect(contrastRatio(theme.danger, theme.background)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
-    expect(contrastRatio(theme.onToast, theme.toast)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
-    expect(contrastRatio(theme.toastAction, theme.toast)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  it.each(['light', 'dark'] as const)('%s: every text pair meets WCAG AA', (scheme) => {
+    const theme = Colors[scheme];
+    const failures = pairs
+      .map(([fg, bg]) => ({ pair: `${fg} on ${bg}`, ratio: contrastRatio(theme[fg], theme[bg]) }))
+      .filter(({ ratio }) => ratio < AA_NORMAL_TEXT);
+
+    expect(failures).toEqual([]);
   });
 });

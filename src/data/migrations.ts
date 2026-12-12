@@ -33,6 +33,26 @@ const MIGRATIONS: readonly Migration[] = [
       `CREATE INDEX expenses_category_id ON expenses (category_id)`,
     ],
   },
+  {
+    // Installs seeded before M7 have NULL icons. Matched by the seeded name,
+    // so a default the user has renamed keeps NULL and shows the generic tag;
+    // a category whose icon is already set is never overwritten. The values
+    // are fixed literals, mirroring DEFAULT_CATEGORIES at the time of writing.
+    version: 2,
+    statements: [
+      ['Groceries', 'cart'],
+      ['Eating out', 'fork-knife'],
+      ['Transport', 'bus'],
+      ['Bills', 'bolt'],
+      ['Shopping', 'bag'],
+      ['Health', 'heart'],
+      ['Entertainment', 'ticket'],
+      ['Other', 'tag'],
+    ].map(
+      ([name, icon]) =>
+        `UPDATE categories SET icon = '${icon}' WHERE icon IS NULL AND name = '${name}'`
+    ),
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

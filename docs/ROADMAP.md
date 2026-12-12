@@ -145,6 +145,48 @@ by hand once with a calculator — this is where integer cents earns its keep.
 **Verify:** use it as your only expense tracker for a full week without
 touching the code. Keep a list of what annoys you — that list is v2's PRD.
 
+The week of use waits until M7: the visual design was judged immature at the
+end of M6, so a week now would only confirm what is already known.
+
+---
+
+## M7 — Design language
+
+**Goal:** the app looks and feels like an app Apple ships, not a set of screens
+each styled on its own.
+
+**Why this exists:** design was never specified, so every screen invented its
+own header, buttons, spacing (11 distinct values) and radii. Tests and device
+checks verified behaviour only, so nothing caught it. The lesson for the next
+project: choose the design language and mock the screens *before* M2.
+
+**Approach:** native iOS conventions rather than a custom brand. The system
+navigation bar, inset grouped lists, SF Symbols and the iOS text styles are a
+complete, tested design system that costs nothing to adopt.
+
+- [x] Mockups of the list, the add screen, the summary and dark mode, on a
+      design canvas; the go-ahead to build them given 12 December
+- [ ] Currency decided. Every amount now shows a symbol, from one constant
+      (`CURRENCY_SYMBOL`, currently a `$` placeholder); which currency is
+      still an open question in the PRD
+- [x] Design tokens: spacing scale, radii, iOS text styles, semantic colours
+- [x] Building blocks: SectionHeader, GroupedSection, GroupedCell, ListRow,
+      Button (primary, secondary, destructive), TextButton, IconButton,
+      SheetHeader, CategoryTile, SegmentBar, Icon (SF Symbols); amounts use
+      tabular figures
+- [x] Native navigation bar with a collapsing large title on the main list;
+      the sheets draw a matching bar (the decision log says why)
+- [x] Screens moved over: list, add/edit, summary, categories, category form
+- [x] Category icons: defaults get one through migration 2, others show a tag
+- [x] Lint fails on a hex colour in UI code, so the system cannot be bypassed
+- [x] Each screen compared with its mockup on the phone. The first check
+      found cards, rows and buttons unstyled (`Link asChild` stripping
+      styles); after the fix they match
+- [ ] Re-time the add flow: still under 5 seconds
+
+**Verify:** each screen on the phone next to its mockup; the add flow re-timed
+with a stopwatch, because a redesign is exactly how a fast flow gets slower.
+
 ---
 
 ## Parking lot
@@ -166,8 +208,8 @@ Writing them down is what lets you say no without losing them.
 - Swipe-to-delete on the list row, so deleting does not require opening
   the edit screen first.
 - Patch-level dependency updates within SDK 58 (`npx expo install --check`).
-- Category icons. The `icon` column exists in the schema and is always
-  NULL; nothing in the UI sets or shows it.
+- Choosing a category's icon in the category form. Since M7 the defaults
+  have icons and everything else shows a tag; nothing lets you pick one.
 - Reordering categories by drag. `sort_order` exists and is respected, but
   only the creation order ever writes it.
 - A month switcher on the expense list itself. The list shows the current

@@ -43,4 +43,55 @@ describe('migrate', () => {
 
     await db.close();
   });
+
+  describe('version 2: icons for the default categories', () => {
+    async function iconOf(db: SqlExecutor, name: string): Promise<string | null> {
+      const row = await db.first('SELECT icon FROM categories WHERE name = ?', [name]);
+      const icon = row?.icon;
+      return typeof icon === 'string' ? icon : null;
+    }
+
+    // A database as M1 to M6 left it: seeded rows with NULL icons, at version 1.
+    async function aVersionOneDatabase(): Promise<SqlExecutor> {
+      const db = openNodeDatabase();
+      await migrate(db);
+      const insert = (id: string, name: string, icon: string | null) =>
+        db.run(
+          'INSERT INTO categories (id, name, color, icon, is_archived, sort_order) VALUES (?, ?, ?, ?, 0, 0)',
+          [id, name, '#4CAF50', icon]
+        );
+      await insert('a', 'Groceries', null);
+      await insert('b', 'Food shop', null);
+      await insert('c', 'Bills', 'custom');
+      await db.exec('PRAGMA user_version = 1');
+      return db;
+    }
+
+    it('gives a seeded default its icon', async () => {
+      const db = await aVersionOneDatabase();
+
+      await expect(migrate(db)).resolves.toBe(LATEST_SCHEMA_VERSION);
+      await expect(iconOf(db, 'Groceries')).resolves.toBe('cart');
+
+      await db.close();
+    });
+
+    it('leaves a renamed default without one, for the generic tag', async () => {
+      const db = await aVersionOneDatabase();
+
+      await migrate(db);
+      await expect(iconOf(db, 'Food shop')).resolves.toBeNull();
+
+      await db.close();
+    });
+
+    it('never overwrites an icon that is already set', async () => {
+      const db = await aVersionOneDatabase();
+
+      await migrate(db);
+      await expect(iconOf(db, 'Bills')).resolves.toBe('custom');
+
+      await db.close();
+    });
+  });
 });

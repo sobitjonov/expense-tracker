@@ -1,4 +1,11 @@
-import { formatMoney, fromMinor, InvalidAmountError, toMinor } from './money';
+import {
+  CURRENCY_SYMBOL,
+  formatCurrency,
+  formatMoney,
+  fromMinor,
+  InvalidAmountError,
+  toMinor,
+} from './money';
 
 describe('toMinor', () => {
   it.each([
@@ -93,5 +100,20 @@ describe('formatMoney', () => {
 
   it('rejects non-integer input', () => {
     expect(() => formatMoney(12.5)).toThrow(InvalidAmountError);
+  });
+});
+
+describe('formatCurrency', () => {
+  it('puts the symbol before the grouped amount', () => {
+    expect(formatCurrency(123450)).toBe(`${CURRENCY_SYMBOL}1,234.50`);
+  });
+
+  // "$-5.00" is how a naive prefix reads; nobody writes money that way.
+  it('puts a minus sign before the symbol', () => {
+    expect(formatCurrency(-5)).toBe(`-${CURRENCY_SYMBOL}0.05`);
+  });
+
+  it('rejects non-integer input, as formatMoney does', () => {
+    expect(() => formatCurrency(1.5)).toThrow(InvalidAmountError);
   });
 });

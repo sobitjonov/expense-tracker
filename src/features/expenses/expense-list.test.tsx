@@ -1,10 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 
 import { createTestDatabase, type TestDatabase } from '@/data/test-support';
 import { DatabaseProvider } from '@/features/database-provider';
+import { CURRENCY_SYMBOL } from '@/lib/money';
 import { UndoProvider } from './undo-provider';
-import { todayIso } from '@/lib/dates';
+import { formatMonthLabel, monthOf, todayIso } from '@/lib/dates';
 
 import { ExpenseList } from './expense-list';
 
@@ -68,7 +70,7 @@ describe('ExpenseList', () => {
 
     expect(await screen.findByText('Groceries')).toBeTruthy();
     expect(screen.getByText('Weekly shop')).toBeTruthy();
-    expect(screen.getAllByText('12.34').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(`${CURRENCY_SYMBOL}12.34`).length).toBeGreaterThan(0);
   });
 
   it('heads today with Today and shows the day total', async () => {
@@ -82,7 +84,11 @@ describe('ExpenseList', () => {
 
     expect(await screen.findByText('Today')).toBeTruthy();
     // The day total is exact: 10.00 + 10.10, not 20.099999.
-    expect(screen.getByText('20.10')).toBeTruthy();
+    // Asked of the day heading: the month card above the list shows the same
+    // figure when every expense falls on one day.
+    expect(
+      screen.getByRole('header', { name: `Today, ${CURRENCY_SYMBOL}20.10 total` })
+    ).toBeTruthy();
   });
 });
 
@@ -111,7 +117,40 @@ describe('ExpenseList, states and VoiceOver', () => {
 
     await renderList();
 
-    expect(await screen.findByLabelText('Groceries, 12.34, Weekly shop')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Today, 12.34 total' })).toBeTruthy();
+    expect(await screen.findByLabelText(`Groceries, ${CURRENCY_SYMBOL}12.34, Weekly shop`)).toBeTruthy();
+    expect(screen.getByRole('header', { name: `Today, ${CURRENCY_SYMBOL}12.34 total` })).toBeTruthy();
+  });
+
+  it('opens with the month total in a card that links to the breakdown', async () => {
+    const [groceries] = await database.categories.list();
+    await database.expenses.create({ amountMinor: 1234, categoryId: groceries.id, spentOn: todayIso() });
+    await database.expenses.create({ amountMinor: 766, categoryId: groceries.id, spentOn: todayIso() });
+
+    await renderList();
+
+    expect(
+      await screen.findByRole('button', {
+        name: `${formatMonthLabel(monthOf(todayIso()))}, ${CURRENCY_SYMBOL}20.00 spent`,
+      })
+    ).toBeTruthy();
+  });
+
+  it('opens an expense, and the breakdown, when tapped', async () => {
+    const [groceries] = await database.categories.list();
+    const created = await database.expenses.create({
+      amountMinor: 450,
+      categoryId: groceries.id,
+      spentOn: todayIso(),
+      note: 'Coffee',
+    });
+
+    await renderList();
+    await fireEvent.press(await screen.findByLabelText(`Groceries, ${CURRENCY_SYMBOL}4.50, Coffee`));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/expense/[id]', params: { id: created.id } });
+
+    await fireEvent.press(screen.getByRole('button', { name: /spent$/ }));
+
+    expect(router.push).toHaveBeenCalledWith('/summary');
   });
 });

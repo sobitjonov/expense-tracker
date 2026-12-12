@@ -9,15 +9,22 @@ import {
 } from './sql';
 import type { Category, CategoryPatch, CategoryRepository, NewCategory } from './types';
 
-const DEFAULT_CATEGORIES: readonly Omit<NewCategory, 'sortOrder'>[] = [
-  { name: 'Groceries', color: '#4CAF50' },
-  { name: 'Eating out', color: '#FF7043' },
-  { name: 'Transport', color: '#42A5F5' },
-  { name: 'Bills', color: '#8D6E63' },
-  { name: 'Shopping', color: '#AB47BC' },
-  { name: 'Health', color: '#EF5350' },
-  { name: 'Entertainment', color: '#FFCA28' },
-  { name: 'Other', color: '#78909C' },
+/**
+ * `icon` is an app-level key, not an SF Symbol name: the data layer stays
+ * free of iOS vocabulary, so a future sync target or platform can map the same
+ * key to its own glyph. The UI maps keys to symbols in category-icons.ts.
+ */
+export const DEFAULT_CATEGORIES: readonly (Omit<NewCategory, 'sortOrder' | 'icon'> & {
+  readonly icon: string;
+})[] = [
+  { name: 'Groceries', color: '#4CAF50', icon: 'cart' },
+  { name: 'Eating out', color: '#FF7043', icon: 'fork-knife' },
+  { name: 'Transport', color: '#42A5F5', icon: 'bus' },
+  { name: 'Bills', color: '#8D6E63', icon: 'bolt' },
+  { name: 'Shopping', color: '#AB47BC', icon: 'bag' },
+  { name: 'Health', color: '#EF5350', icon: 'heart' },
+  { name: 'Entertainment', color: '#FFCA28', icon: 'ticket' },
+  { name: 'Other', color: '#78909C', icon: 'tag' },
 ];
 
 export class CategoryInUseError extends Error {
@@ -149,8 +156,8 @@ export function createCategoryRepository(
       for (const [index, preset] of DEFAULT_CATEGORIES.entries()) {
         await db.run(
           `INSERT INTO categories (id, name, color, icon, is_archived, sort_order)
-           VALUES (?, ?, ?, NULL, 0, ?)`,
-          [newId(), preset.name, preset.color, index]
+           VALUES (?, ?, ?, ?, 0, ?)`,
+          [newId(), preset.name, preset.color, preset.icon, index]
         );
         inserted += 1;
       }

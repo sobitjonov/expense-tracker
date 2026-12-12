@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,17 +12,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button, TextButton } from '@/components/button';
+import { GroupedSection, ListRow, SectionHeader } from '@/components/grouped';
 import { ErrorState, LoadingState } from '@/components/screen-states';
+import { SheetHeader } from '@/components/sheet-header';
 import { Stepper } from '@/components/stepper';
 import { DISPLAY_MAX_FONT_SCALE, ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import type { Expense } from '@/data/types';
+import { Layout, Radius, Spacing, Typography } from '@/constants/theme';
+import type { Category, Expense } from '@/data/types';
 import { useDatabase } from '@/features/database-provider';
 import { useTheme } from '@/hooks/use-theme';
 import { readableTextOn } from '@/lib/contrast';
 import { formatDayLabel, shiftDays, todayIso } from '@/lib/dates';
 import { confirmSaved } from '@/lib/haptics';
-import { fromMinor } from '@/lib/money';
+import { CURRENCY_SYMBOL, fromMinor } from '@/lib/money';
 
 import { parseAmount } from './parse-amount';
 import { useActiveCategories } from './use-active-categories';
@@ -34,7 +37,6 @@ export interface ExpenseFormProps {
 }
 
 export function ExpenseForm({ expenseId }: ExpenseFormProps) {
-  const theme = useTheme();
   const database = useDatabase();
   const { offerUndo } = useUndo();
   const {
@@ -149,139 +151,82 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
     }
   }
 
+  const title = isEditing ? 'Edit expense' : 'New expense';
+
   if (isLoadingExpense) {
     return (
-      <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
-          <LoadingState />
-        </SafeAreaView>
-      </ThemedView>
+      <Sheet>
+        <LoadingState />
+      </Sheet>
     );
   }
 
   if (loadError !== null) {
     return (
-      <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
-          <ErrorState
-            title="Could not open this expense"
-            error={loadError}
-            action={{ label: 'Go back', onPress: () => router.back() }}
-          />
-        </SafeAreaView>
-      </ThemedView>
+      <Sheet>
+        <ErrorState
+          title="Could not open this expense"
+          error={loadError}
+          action={{ label: 'Go back', onPress: () => router.back() }}
+        />
+      </Sheet>
     );
   }
 
   if (isEditing && existing === null) {
     return (
-      <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.centre}>
-          <ThemedText type="smallBold">That expense no longer exists</ThemedText>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              Go back
-            </ThemedText>
-          </Pressable>
-        </SafeAreaView>
-      </ThemedView>
+      <Sheet>
+        <ErrorState
+          title="That expense no longer exists"
+          error="It may have been deleted."
+          action={{ label: 'Go back', onPress: () => router.back() }}
+        />
+      </Sheet>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <Sheet>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <SheetHeader
+          title={title}
+          leading={<TextButton label="Cancel" onPress={() => router.back()} disabled={isBusy} />}
+        />
+
+        <ScrollView
+          contentContainerStyle={styles.form}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         >
-          <View style={styles.titleRow}>
-            <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
-              {isEditing ? 'Edit expense' : 'New expense'}
-            </ThemedText>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              hitSlop={12}
-              disabled={isBusy}
-            >
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                Cancel
-              </ThemedText>
-            </Pressable>
+          <AmountField value={amountText} onChange={setAmountText} autoFocus={!isEditing} />
+
+          <View>
+            <SectionHeader title="Category" />
+            {categoriesError !== null ? (
+              <ErrorState
+                title="Could not load your categories"
+                error={categoriesError}
+                action={{ label: 'Try again', onPress: retryCategories }}
+              />
+            ) : isLoadingCategories ? (
+              <ActivityIndicator accessibilityLabel="Loading categories" />
+            ) : (
+              <View style={styles.chips}>
+                {categories.map((category) => (
+                  <CategoryChip
+                    key={category.id}
+                    category={category}
+                    isSelected={category.id === categoryId}
+                    onPress={() => setCategoryId(category.id)}
+                  />
+                ))}
+              </View>
+            )}
           </View>
 
-          <ScrollView
-            contentContainerStyle={styles.form}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-          >
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Amount
-              </ThemedText>
-              <TextInput
-                value={amountText}
-                onChangeText={setAmountText}
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                placeholderTextColor={theme.textSecondary}
-                autoFocus={!isEditing}
-                maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}
-                accessibilityLabel="Amount"
-                style={[
-                  styles.amountInput,
-                  { color: theme.text, backgroundColor: theme.backgroundElement },
-                ]}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Category
-              </ThemedText>
-              {categoriesError !== null ? (
-                <ErrorState
-                  title="Could not load your categories"
-                  error={categoriesError}
-                  action={{ label: 'Try again', onPress: retryCategories }}
-                />
-              ) : isLoadingCategories ? (
-                <ActivityIndicator accessibilityLabel="Loading categories" />
-              ) : (
-                <View style={styles.chips}>
-                  {categories.map((category) => {
-                    const isSelected = category.id === categoryId;
-                    return (
-                      <Pressable
-                        key={category.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        onPress={() => setCategoryId(category.id)}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: isSelected ? category.color : theme.backgroundElement,
-                          },
-                        ]}
-                      >
-                        <ThemedText
-                          type="small"
-                          style={isSelected ? { color: readableTextOn(category.color) } : undefined}
-                        >
-                          {category.name}
-                        </ThemedText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-            </View>
-
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Date
-              </ThemedText>
+          <GroupedSection>
+            <View style={styles.fieldRow}>
+              <ThemedText type="body">Date</ThemedText>
               <Stepper
                 accessibilityLabel="Date"
                 valueLabel={formatDayLabel(spentOn, today)}
@@ -290,161 +235,214 @@ export function ExpenseForm({ expenseId }: ExpenseFormProps) {
                 onDecrement={() => setSpentOn(shiftDays(spentOn, -1))}
                 onIncrement={() => setSpentOn(shiftDays(spentOn, 1))}
                 canIncrement={spentOn < today}
+                valueWidth={110}
               />
             </View>
+            <NoteField value={note} onChange={setNote} />
+          </GroupedSection>
 
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Note (optional)
-              </ThemedText>
-              <TextInput
-                value={note}
-                onChangeText={setNote}
-                placeholder="What was it for?"
-                placeholderTextColor={theme.textSecondary}
-                returnKeyType="done"
-                accessibilityLabel="Note"
-                style={[
-                  styles.noteInput,
-                  { color: theme.text, backgroundColor: theme.backgroundElement },
-                ]}
-              />
-            </View>
-
-            {isEditing ? (
-              <Pressable
+          {isEditing ? (
+            <GroupedSection>
+              <ListRow
                 accessibilityRole="button"
                 accessibilityLabel="Delete expense"
                 disabled={isBusy}
                 onPress={() => void deleteExpense()}
-                style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-              >
-                <ThemedText type="smallBold" style={{ color: theme.danger }}>
-                  Delete expense
-                </ThemedText>
-              </Pressable>
-            ) : null}
+                title="Delete expense"
+                titleColor="danger"
+              />
+            </GroupedSection>
+          ) : null}
 
-            {error !== null ? (
-              <ThemedText type="small" style={{ color: theme.danger }}>
-                {error}
-              </ThemedText>
-            ) : null}
-          </ScrollView>
+          {error !== null ? (
+            <ThemedText type="footnote" themeColor="danger" style={styles.inset}>
+              {error}
+            </ThemedText>
+          ) : null}
+        </ScrollView>
 
-          <View style={styles.footer}>
-            {validationHint !== null ? (
-              <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-                {validationHint}
-              </ThemedText>
-            ) : null}
+        <View style={styles.footer}>
+          {validationHint !== null ? (
+            <ThemedText type="footnote" themeColor="textSecondary" style={styles.hint}>
+              {validationHint}
+            </ThemedText>
+          ) : null}
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Save expense"
-              accessibilityHint={validationHint ?? undefined}
-              accessibilityState={{ disabled: !canSave }}
-              disabled={!canSave}
-              onPress={() => void save()}
-              style={({ pressed }) => [
-                styles.saveButton,
-                { backgroundColor: theme.accent },
-                !canSave && styles.disabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              {isBusy ? (
-                <ActivityIndicator color={theme.onAccent} />
-              ) : (
-                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-                  {isEditing ? 'Save changes' : 'Save'}
-                </ThemedText>
-              )}
-            </Pressable>
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ThemedView>
+          <Button
+            label={isEditing ? 'Save changes' : 'Save'}
+            accessibilityLabel="Save expense"
+            accessibilityHint={validationHint ?? undefined}
+            disabled={!canSave}
+            busy={isBusy}
+            onPress={() => void save()}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </Sheet>
+  );
+}
+
+function Sheet({ children }: { readonly children: ReactNode }) {
+  const theme = useTheme();
+
+  return (
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={styles.flex}>{children}</SafeAreaView>
+    </View>
+  );
+}
+
+function AmountField({
+  value,
+  onChange,
+  autoFocus,
+}: {
+  readonly value: string;
+  readonly onChange: (text: string) => void;
+  readonly autoFocus: boolean;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.amount}>
+      <ThemedText type="largeTitle" themeColor="textSecondary" accessibilityElementsHidden>
+        {CURRENCY_SYMBOL}
+      </ThemedText>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        keyboardType="decimal-pad"
+        placeholder="0.00"
+        placeholderTextColor={theme.textSecondary}
+        autoFocus={autoFocus}
+        maxFontSizeMultiplier={DISPLAY_MAX_FONT_SCALE}
+        accessibilityLabel="Amount"
+        style={[styles.amountInput, { color: theme.text }]}
+      />
+    </View>
+  );
+}
+
+function NoteField({ value, onChange }: { readonly value: string; readonly onChange: (text: string) => void }) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.fieldRow}>
+      <ThemedText type="body" style={styles.fieldLabel}>
+        Note
+      </ThemedText>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder="Optional"
+        placeholderTextColor={theme.textSecondary}
+        returnKeyType="done"
+        accessibilityLabel="Note"
+        style={[styles.noteInput, { color: theme.text }]}
+      />
+    </View>
+  );
+}
+
+function CategoryChip({
+  category,
+  isSelected,
+  onPress,
+}: {
+  readonly category: Category;
+  readonly isSelected: boolean;
+  readonly onPress: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      hitSlop={{ top: Spacing.xs, bottom: Spacing.xs }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.chip,
+        { backgroundColor: isSelected ? category.color : theme.surface },
+        pressed && styles.pressed,
+      ]}
+    >
+      {isSelected ? null : <View style={[styles.chipDot, { backgroundColor: category.color }]} />}
+      <ThemedText type="subheadline" style={{ color: isSelected ? readableTextOn(category.color) : theme.text }}>
+        {category.name}
+      </ThemedText>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
   flex: { flex: 1 },
-  centre: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 24,
+  form: {
+    paddingBottom: Spacing.xl,
+    gap: Spacing.xl,
   },
-  titleRow: {
+  inset: {
+    paddingHorizontal: Layout.inset,
+  },
+  amount: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  title: {
-    flexShrink: 1,
-  },
-  form: {
-    padding: 16,
-    gap: 20,
-  },
-  field: {
-    gap: 8,
+    gap: Spacing.xs,
+    paddingHorizontal: Layout.inset + Spacing.lg,
+    paddingTop: Spacing.sm,
   },
   amountInput: {
-    fontSize: 36,
-    fontWeight: '600',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 14,
+    flex: 1,
+    ...Typography.amountEntry,
+    fontVariant: ['tabular-nums'],
   },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: Spacing.sm,
+    paddingHorizontal: Layout.inset,
   },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    minHeight: 36,
+    paddingHorizontal: Spacing.md + Spacing.xxs,
+    borderRadius: Radius.pill,
+  },
+  chipDot: {
+    width: Spacing.sm,
+    height: Spacing.sm,
+    borderRadius: Spacing.xs,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    minHeight: Layout.minTouch + Spacing.xs,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.xs,
+  },
+  fieldLabel: {
+    width: 52,
   },
   noteInput: {
-    fontSize: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 14,
-  },
-  deleteButton: {
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
+    flex: 1,
+    ...Typography.body,
+    paddingVertical: Spacing.md,
+    paddingRight: Spacing.md,
   },
   footer: {
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    gap: 8,
+    paddingHorizontal: Layout.inset,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    gap: Spacing.sm,
   },
   hint: {
     textAlign: 'center',
   },
-  saveButton: {
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 56,
-  },
-  disabled: {
-    opacity: 0.4,
-  },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.7,
   },
 });
