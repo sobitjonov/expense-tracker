@@ -6,14 +6,15 @@ Private, offline-first personal expense tracker for iOS, built with Expo.
 | --- | --- |
 | [docs/PRD.md](docs/PRD.md) | Scope, non-goals, non-functional requirements |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, layering, data model, decision log |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones M0-M6 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones M0-M8 |
 | [CLAUDE.md](CLAUDE.md) | Standing instructions for AI assistance |
 | [AGENTS.md](AGENTS.md) | Expo-specific agent guidance (from the Expo template) |
 
 ## Development
 
-The development host is Windows. **There is no macOS, so iOS cannot be built
-locally.** Development runs on a physical iPhone through Expo Go.
+The development host is Windows, which cannot build iOS. Development runs on a
+physical iPhone through Expo Go. The standalone app is built on a Mac (M8 in
+the roadmap).
 
 ```bash
 npm start           # dev server + QR code to scan with the iPhone

@@ -190,6 +190,44 @@ with a stopwatch, because a redesign is exactly how a fast flow gets slower.
 
 ---
 
+## M8 — Standalone app on the iPhone (free Apple ID)
+
+**Goal:** the app runs from the home screen without Expo Go or a computer,
+and the data survives the weekly re-install.
+
+**Why this way:** no paid Apple Developer account ($99 a year), so no
+TestFlight. A free Apple ID can sign an app for your own device, but the
+signature expires after 7 days and the app must be re-installed. Installing
+over the existing app is an update, so the database is kept. Changing the
+bundle ID or deleting the app is not, and the data is gone.
+
+- [ ] Mac setup: Xcode, Node LTS, clone the repo, `npm ci`; sign Xcode in to
+      the Apple ID so it has a Personal Team
+- [ ] `app.json`: `ios.bundleIdentifier`, chosen once and never changed
+- [ ] `npx expo prebuild --platform ios` (`ios/` is gitignored and
+      regenerated, not edited)
+- [ ] iPhone, once: Developer Mode on (Settings → Privacy & Security),
+      cable to the Mac for the first install, then trust the profile
+      (Settings → General → VPN & Device Management)
+- [ ] Build and install: `npx expo run:ios --device --configuration Release`.
+      Release, because a Debug build loads its JavaScript from the Mac
+- [ ] Weekly re-sign runbook in the README: the exact steps, and the two
+      rules (same bundle ID, never delete the app)
+
+**Verify:**
+- `npm run typecheck` and `npm test` pass.
+- The app opens with the Mac switched off and the phone in airplane mode.
+- The data test: add an expense, build and install again, and the expense is
+  still there. This proves the weekly cycle on day one, not day eight.
+- The list, add screen and summary on the phone compared with the M7
+  screenshots from Expo Go; the icon and splash screen checked for the first
+  time, since Expo Go never showed them.
+
+**Known:** data entered in Expo Go stays in Expo Go; the standalone app
+starts empty.
+
+---
+
 ## Parking lot
 
 Ideas that arrive mid-build go here instead of into the current milestone.
@@ -216,7 +254,11 @@ Writing them down is what lets you say no without losing them.
 - A month switcher on the expense list itself. The list shows the current
   month only; browsing history happens on the summary screen.
 - Dark and tinted app icon variants (iOS 18 home screen modes). Only
-  visible in a standalone build, which v1 does not have.
+  visible in a standalone build, which arrives in M8.
+- Backup and restore (raised 14 December). From M8 the only copy of the
+  data is inside one sideloaded app: deleting it, or a bundle ID change,
+  loses everything. CSV export above is one way; a restore path is what
+  makes it a backup. The risk is accepted for M8.
 - `npm run doctor` fails: `expo-doctor` is not a devDependency, so only
   `npx expo-doctor` works. Adding it is a dependency change. Its version
   check also now reports three minor-version mismatches within SDK 58
