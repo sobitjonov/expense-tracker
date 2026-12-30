@@ -282,3 +282,8 @@ Writing them down is what lets you say no without losing them.
   changes PRD capability 5, so it needs a PRD row, a mockup of the open
   and closed states, and a decision between expanding in place and opening
   a separate screen before any code.
+- Android version (raised 30 December), considered after M8 as its own
+  milestone. The data layer should carry over. It needs `android` in
+  `app.json` with a permanent package name, Android equivalents for the SF
+  Symbols in `icon.tsx`, and a check of sheets, keyboard and back button on a
+  real phone. It changes the PRD's iOS-only row.
