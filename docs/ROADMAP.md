@@ -201,23 +201,31 @@ signature expires after 7 days and the app must be re-installed. Installing
 over the existing app is an update, so the database is kept. Changing the
 bundle ID or deleting the app is not, and the data is gone.
 
-- [ ] Mac setup: Xcode, Node LTS, clone the repo, `npm ci`; sign Xcode in to
-      the Apple ID so it has a Personal Team
-- [ ] `app.json`: `ios.bundleIdentifier`, chosen once and never changed
-- [ ] `npx expo prebuild --platform ios` (`ios/` is gitignored and
-      regenerated, not edited)
+**Where it is built (changed 30 December):** Expo SDK 58 needs Xcode 26.4+,
+which needs macOS Tahoe. The owner's Mac (13-inch, 2020, two Thunderbolt
+ports) stops at Sequoia. So GitHub Actions builds the app unsigned on its own
+Mac, and the owner's Mac only signs and installs it. No Apple credentials go
+to GitHub. The weekly re-sign reuses the last build; a new build is needed
+only when the code changes.
+
+- [x] Mac setup: Node 24, clone the repo, `npm ci`; Xcode 16.2 already has a
+      Personal Team and a valid signing certificate
+- [x] `app.json`: `ios.bundleIdentifier` is `com.sobitjonov.expensetracker`,
+      chosen once and never changed
+- [ ] `.github/workflows/build-ios.yml`: started by hand, generates `ios/`
+      with `expo prebuild` and uploads an unsigned Release `.ipa`
 - [ ] iPhone, once: Developer Mode on (Settings → Privacy & Security),
       cable to the Mac for the first install, then trust the profile
       (Settings → General → VPN & Device Management)
-- [ ] Build and install: `npx expo run:ios --device --configuration Release`.
-      Release, because a Debug build loads its JavaScript from the Mac
+- [ ] A script on the Mac that gets a 7-day profile for the bundle ID, signs
+      the downloaded build and installs it over the existing app
 - [ ] Weekly re-sign runbook in the README: the exact steps, and the two
       rules (same bundle ID, never delete the app)
 
 **Verify:**
 - `npm run typecheck` and `npm test` pass.
 - The app opens with the Mac switched off and the phone in airplane mode.
-- The data test: add an expense, build and install again, and the expense is
+- The data test: add an expense, sign and install again, and the expense is
   still there. This proves the weekly cycle on day one, not day eight.
 - The list, add screen and summary on the phone compared with the M7
   screenshots from Expo Go; the icon and splash screen checked for the first

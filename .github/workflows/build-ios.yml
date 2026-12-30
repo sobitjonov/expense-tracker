@@ -1,0 +1,87 @@
+name: Build iOS app (unsigned)
+
+# Manual only. The weekly re-sign reuses the last build, so a new one is needed
+# only when the code changes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Naming bash explicitly turns on pipefail; the default shell does not.
+        shell: bash
+    env:
+      # Expo SDK 58 needs Xcode 26.4+. Pinned so a runner update cannot change it.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Read the bundle identifier
+        run: |
+          id=$(node -p "require('./app.json').expo.ios.bundleIdentifier ?? ''")
+          if [ -z "$id" ]; then
+            echo "::error file=app.json::ios.bundleIdentifier is not set"
+            exit 1
+          fi
+          echo "BUNDLE_ID=$id" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install pods
+        run: pod install
+        working-directory: ios
+
+      # No Apple credentials here: signing happens on the owner's Mac.
+      - name: Build
+        run: |
+          xcodebuild build \
+            -workspace ios/ExpenseTracker.xcworkspace \
+            -scheme ExpenseTracker \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee xcodebuild.log
+
+      # A missing jsbundle builds fine and only fails on the phone, at launch.
+      - name: Check and package the app
+        run: |
+          app=build/Build/Products/Release-iphoneos/ExpenseTracker.app
+          test -s "$app/main.jsbundle"
+          built_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          test "$built_id" = "$BUNDLE_ID"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry ExpenseTracker-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ExpenseTracker-unsigned
+          path: ExpenseTracker-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 90
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7

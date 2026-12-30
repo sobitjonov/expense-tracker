@@ -9,13 +9,15 @@ decision log, `docs/ROADMAP.md` for the current milestone.
 ## Critical environment constraint
 
 Daily development is on **Windows**, which has no Xcode. Release builds
-are made on the owner's **Mac** (from M8).
+are made by **GitHub Actions**, then signed and installed from the owner's
+**Mac** (from M8).
 
 - On Windows: never suggest `pod install`, opening `.xcworkspace`,
   `npx expo run:ios` or the iOS Simulator. None of them exist there.
-- On the Mac: Xcode and `npx expo run:ios --device --configuration Release`
-  are allowed, but only to build and install the standalone app. Day-to-day
-  work stays on Windows with Expo Go.
+- The Mac cannot build the app: SDK 58 needs Xcode 26.4+, and that Mac stops
+  at macOS Sequoia. Never suggest `npx expo run:ios` there. Its Xcode only
+  signs and installs the unsigned build from
+  `.github/workflows/build-ios.yml`.
 - Testing happens on a physical iPhone: Expo Go over the local network for
   development, the standalone build for daily use.
 - The standalone app is signed with a **free Apple ID** (no paid developer
