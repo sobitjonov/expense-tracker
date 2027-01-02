@@ -212,15 +212,21 @@ only when the code changes.
       Personal Team and a valid signing certificate
 - [x] `app.json`: `ios.bundleIdentifier` is `com.sobitjonov.expensetracker`,
       chosen once and never changed
-- [ ] `.github/workflows/build-ios.yml`: started by hand, generates `ios/`
-      with `expo prebuild` and uploads an unsigned Release `.ipa`
-- [ ] iPhone, once: Developer Mode on (Settings → Privacy & Security),
+- [x] `.github/workflows/build-ios.yml`: started by hand, generates `ios/`
+      with `expo prebuild` and uploads an unsigned Release `.ipa`; first
+      build passed 31 December
+- [x] iPhone, once: Developer Mode on (Settings → Privacy & Security),
       cable to the Mac for the first install, then trust the profile
       (Settings → General → VPN & Device Management)
-- [ ] A script on the Mac that gets a 7-day profile for the bundle ID, signs
-      the downloaded build and installs it over the existing app
-- [ ] Weekly re-sign runbook in the README: the exact steps, and the two
+- [x] `scripts/install-ios.sh` on the Mac: gets a 7-day profile for the
+      bundle ID, signs the downloaded build and installs it over the
+      existing app
+- [x] The data test: re-installed 2 January, the expense was still there and
+      the 7 days restarted
+- [x] Weekly re-sign runbook in the README: the exact steps, and the two
       rules (same bundle ID, never delete the app)
+- [x] Offline check: opens in airplane mode with the cable unplugged
+- [x] Visual check: icon, splash screen and the main screens on the phone
 
 **Verify:**
 - `npm run typecheck` and `npm test` pass.
